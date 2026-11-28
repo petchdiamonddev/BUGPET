@@ -2,6 +2,12 @@ import { prisma } from '../../config/prisma.js';
 import { logger } from '../../config/logger.js';
 import { notFound, conflict } from '../../utils/errors.js';
 import { serializeLab } from '../../utils/format.js';
+import { recalcUserPoints } from '../../utils/points.js';
+
+const solverIdsOf = async (labId) => {
+  const solves = await prisma.solve.findMany({ where: { labId }, select: { userId: true } });
+  return solves.map((s) => s.userId);
+};
 
 const labSummarySelect = {
   id: true,
@@ -159,6 +165,12 @@ class LabsService {
     }
 
     const updated = await prisma.lab.update({ where: { id }, data });
+
+    // แก้คะแนนด่าน ต้องปรับคะแนนของคนที่แก้ด่านนี้ไปแล้วด้วย
+    if (data.points !== undefined && data.points !== lab.points) {
+      await recalcUserPoints(await solverIdsOf(id));
+    }
+
     logger.info({ msg: 'Lab updated', labId: id });
     return serializeLab(updated, { isAdmin: true, includeFlag: true });
   }
@@ -179,31 +191,22 @@ class LabsService {
     const lab = await prisma.lab.findUnique({ where: { id } });
     if (!lab) throw notFound('ไม่พบโจทย์แล็บที่ต้องการลบ');
 
+    const solverIds = await solverIdsOf(id);
     await prisma.lab.delete({ where: { id } });
-    logger.info({ msg: 'Lab deleted', labId: id });
+    await recalcUserPoints(solverIds);
+
+    logger.info({ msg: 'Lab deleted', labId: id, affectedUsers: solverIds.length });
     return { id, message: 'ลบโจทย์แล็บเรียบร้อยแล้ว' };
   }
 
   async resetLabSolves(id) {
-    const lab = await prisma.lab.findUnique({
-      where: { id },
-      include: { solves: { select: { userId: true } } },
-    });
+    const lab = await prisma.lab.findUnique({ where: { id }, select: { id: true } });
     if (!lab) throw notFound('ไม่พบโจทย์แล็บที่ระบุ');
 
-    const affectedUserIds = [...new Set(lab.solves.map((s) => s.userId))];
+    const affectedUserIds = [...new Set(await solverIdsOf(id))];
 
     await prisma.solve.deleteMany({ where: { labId: id } });
-
-    // Recalculate points for affected users
-    for (const userId of affectedUserIds) {
-      const remaining = await prisma.solve.findMany({
-        where: { userId },
-        select: { lab: { select: { points: true } } },
-      });
-      const total = remaining.reduce((sum, s) => sum + (s.lab?.points ?? 0), 0);
-      await prisma.user.update({ where: { id: userId }, data: { points: total } });
-    }
+    await recalcUserPoints(affectedUserIds);
 
     logger.info({ msg: 'Lab solves reset', labId: id, affectedUsers: affectedUserIds.length });
     return { id, message: 'รีเซ็ตผลการแก้โจทย์แล็บสำเร็จ', affectedUsers: affectedUserIds.length };
