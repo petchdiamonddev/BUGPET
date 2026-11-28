@@ -8,11 +8,10 @@ import {
   signRefreshToken,
 } from '../../middlewares/auth.middleware.js';
 import { evaluateRefresh, MAX_SESSIONS_PER_USER } from './session.rules.js';
+import { checkPassword } from '../../utils/password.js';
 
 const USERNAME_REGEX = /^[a-zA-Z0-9_.-]{3,24}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-// รหัสผ่านอย่างน้อย 8 ตัวอักษร ต้องมีทั้งตัวอักษรและตัวเลข
-const PASSWORD_REGEX = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
 
 const safeUser = (user) => {
   const { password, ...safe } = user;
@@ -68,8 +67,9 @@ class AuthService {
       throw err;
     }
 
-    if (!PASSWORD_REGEX.test(String(password))) {
-      const err = new Error('รหัสผ่านต้องมีความยาวอย่างน้อย 8 ตัวอักษร และต้องประกอบด้วยทั้งตัวอักษรและตัวเลข');
+    const passwordProblem = checkPassword(password);
+    if (passwordProblem) {
+      const err = new Error(passwordProblem);
       err.statusCode = 400;
       throw err;
     }
@@ -311,10 +311,9 @@ class AuthService {
   }
 
   async changePassword(userId, { currentPassword, newPassword }) {
-    if (!newPassword || !PASSWORD_REGEX.test(String(newPassword))) {
-      const err = new Error(
-        'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 8 ตัวอักษร และต้องประกอบด้วยทั้งตัวอักษรและตัวเลข'
-      );
+    const passwordProblem = checkPassword(newPassword);
+    if (passwordProblem) {
+      const err = new Error(passwordProblem);
       err.statusCode = 400;
       throw err;
     }

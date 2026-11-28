@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
 import swaggerUi from 'swagger-ui-express';
 import { ZodError } from 'zod';
 
@@ -13,6 +14,9 @@ import leaderboardRoutes from './src/modules/leaderboard/leaderboard.routes.js';
 import adminRoutes from './src/modules/admin/admin.routes.js';
 import { AppError } from './src/utils/errors.js';
 import { logger } from './src/config/logger.js';
+import { assertEnv } from './src/config/env.js';
+
+assertEnv();
 
 const app = express();
 
@@ -24,6 +28,16 @@ const trustProxyHops = Number(process.env.TRUST_PROXY);
 if (Number.isInteger(trustProxyHops) && trustProxyHops > 0) {
   app.set('trust proxy', trustProxyHops);
 }
+
+// Security headers (หน้า Swagger ต้องใช้ inline script จึงปิดเฉพาะ CSP ของ /api-docs)
+const secureHeaders = helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } });
+const docsHeaders = helmet({
+  contentSecurityPolicy: false,
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+});
+app.use((req, res, next) =>
+  req.path.startsWith('/api-docs') ? docsHeaders(req, res, next) : secureHeaders(req, res, next)
+);
 
 // Allowed Origins สำหรับ CORS
 const allowedOrigins = process.env.CLIENT_ORIGIN
@@ -48,8 +62,11 @@ app.use(express.json({ limit: '256kb' }));
 app.use(express.urlencoded({ extended: true, limit: '64kb' }));
 app.use(cookieParser());
 
-// Swagger UI สำหรับ Dev & API Documentation
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+// Swagger UI สำหรับ Dev & API Documentation (production ปิดไว้ เว้นแต่ตั้ง ENABLE_DOCS=true)
+const docsEnabled = process.env.NODE_ENV !== 'production' || process.env.ENABLE_DOCS === 'true';
+if (docsEnabled) {
+  app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+}
 
 // Health check
 app.get('/', (req, res) => {
@@ -57,7 +74,7 @@ app.get('/', (req, res) => {
     name: 'BUGPET API',
     version: '1.0.0',
     status: 'ok',
-    docs: '/api-docs',
+    ...(docsEnabled ? { docs: '/api-docs' } : {}),
   });
 });
 

@@ -3,6 +3,9 @@ import bcrypt from 'bcrypt';
 import { INITIAL_BADGES } from '../src/modules/badges/badges.service.js';
 
 const DEMO_PASSWORD = process.env.SEED_PASSWORD || 'Petbug@2026';
+if (process.env.NODE_ENV === 'production' && !process.env.SEED_PASSWORD) {
+  throw new Error('production ต้องตั้ง SEED_PASSWORD ก่อนรัน seed (ห้ามใช้รหัสผ่านตัวอย่าง)');
+}
 
 const demoLabs = [
   {
@@ -96,7 +99,8 @@ async function main() {
   const hashedPassword = await bcrypt.hash(DEMO_PASSWORD, 12);
   await prisma.user.upsert({
     where: { username: 'admin' },
-    update: { role: 'ADMIN', password: hashedPassword },
+    // รัน seed ซ้ำจะไม่รีเซ็ตรหัสผ่านที่ admin เปลี่ยนไปแล้ว
+    update: { role: 'ADMIN' },
     create: {
       username: 'admin',
       email: 'admin@petbug.io',
@@ -105,7 +109,11 @@ async function main() {
       bio: 'ผู้ดูแลระบบ BUGPET Platform',
     },
   });
-  console.log(`Admin user seeded (Username: admin, Password: ${DEMO_PASSWORD})`);
+  console.log(
+    process.env.SEED_PASSWORD
+      ? 'Admin user seeded (Username: admin, Password: ตามค่า SEED_PASSWORD)'
+      : `Admin user seeded (Username: admin, Password: ${DEMO_PASSWORD})`
+  );
 
   // 3. Seed Labs
   for (const lab of demoLabs) {
