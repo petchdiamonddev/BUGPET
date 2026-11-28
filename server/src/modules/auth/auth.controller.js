@@ -35,6 +35,7 @@ class AuthController {
       const { user, accessToken, refreshToken } = await authService.login({
         identifier: iden,
         password,
+        userAgent: req.get('user-agent'),
       });
 
       // ตั้งค่า HttpOnly Cookie สำหรับ Refresh Token
@@ -64,7 +65,10 @@ class AuthController {
       const result = await authService.refreshToken(refreshToken);
 
       // ออก Refresh Token ใบใหม่ (Refresh Token Rotation)
-      res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, getCookieOptions());
+      // ถ้าเป็นคำขอที่ซ้อนกับอีกคำขอ จะไม่มี token ใหม่ ให้ cookie เดิมจากคำขอแรกใช้ต่อ
+      if (result.refreshToken) {
+        res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, getCookieOptions());
+      }
 
       return res.status(200).json({
         success: true,
@@ -89,10 +93,7 @@ class AuthController {
       const refreshToken =
         req.cookies?.[REFRESH_COOKIE_NAME] || req.body?.refreshToken;
 
-      await authService.logout({
-        userId: req.user?.id,
-        refreshToken,
-      });
+      await authService.logout({ refreshToken });
 
       // ล้าง Cookie ออกจากเบราว์เซอร์
       res.clearCookie(REFRESH_COOKIE_NAME, { ...getCookieOptions(), maxAge: undefined });
@@ -108,6 +109,15 @@ class AuthController {
         message: 'ออกจากระบบสำเร็จ',
       });
     }
+  }
+
+  async logoutAll(req, res) {
+    await authService.logoutAll(req.user.id);
+    res.clearCookie(REFRESH_COOKIE_NAME, { ...getCookieOptions(), maxAge: undefined });
+    return res.status(200).json({
+      success: true,
+      message: 'ออกจากระบบทุกอุปกรณ์สำเร็จ',
+    });
   }
 
   async me(req, res) {

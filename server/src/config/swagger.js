@@ -141,9 +141,20 @@ export const swaggerDocument = {
     '/api/auth/logout': {
       post: {
         tags: ['Authentication'],
-        summary: 'ออกจากระบบ (ล้าง Session ใน DB และลบ Cookie)',
+        summary: 'ออกจากระบบเฉพาะอุปกรณ์นี้ (ลบเซสชันใน DB และ Cookie)',
         responses: {
           200: { description: 'ออกจากระบบสำเร็จ' },
+        },
+      },
+    },
+    '/api/auth/logout-all': {
+      post: {
+        tags: ['Authentication'],
+        summary: 'ออกจากระบบทุกอุปกรณ์',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: 'ออกจากระบบทุกอุปกรณ์สำเร็จ' },
+          401: { description: 'ไม่ได้ล็อกอิน' },
         },
       },
     },

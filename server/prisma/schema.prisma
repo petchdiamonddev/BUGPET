@@ -35,15 +35,32 @@ model User {
   avatarColor  String?
   isBanned     Boolean       @default(false)
   lastLoginAt  DateTime?
-  refreshtoken String?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
   labInstances LabInstance[]
   solves       Solve[]
   badges       UserBadge[]
+  sessions     RefreshSession[]
 
   @@index([points(sort: Desc)])
+}
+
+// เซสชันล็อกอินต่ออุปกรณ์ (1 แถวต่อ 1 refresh token ที่ยังใช้ได้)
+model RefreshSession {
+  id            String    @id @default(cuid())
+  userId        Int
+  tokenHash     String    @unique
+  prevTokenHash String?
+  rotatedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  expiresAt     DateTime
+  userAgent     String?
+
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model Lab {

@@ -7,6 +7,7 @@ import {
   signAccessToken,
   signRefreshToken,
 } from '../../middlewares/auth.middleware.js';
+import { evaluateRefresh, MAX_SESSIONS_PER_USER } from './session.rules.js';
 
 const USERNAME_REGEX = /^[a-zA-Z0-9_.-]{3,24}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -14,13 +15,34 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PASSWORD_REGEX = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
 
 const safeUser = (user) => {
-  const { password, refreshtoken, ...safe } = user;
+  const { password, ...safe } = user;
   return safe;
 };
 
 // เข้ารหัส Refresh Token แบบ SHA-256 ก่อนเก็บลงฐานข้อมูล เพื่อป้องกัน Token รั่วไหลหาก DB ถูกโจมตี
 const hashToken = (token) => {
   return crypto.createHash('sha256').update(token).digest('hex');
+};
+
+const expiryOf = (token) => new Date(jwt.decode(token).exp * 1000);
+
+// ลบเซสชันที่หมดอายุ และตัดเซสชันเก่าสุดออกถ้าผู้ใช้ล็อกอินหลายอุปกรณ์เกินกำหนด
+const makeRoomForSession = async (userId) => {
+  await prisma.refreshSession.deleteMany({
+    where: { userId, expiresAt: { lte: new Date() } },
+  });
+
+  const sessions = await prisma.refreshSession.findMany({
+    where: { userId },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true },
+  });
+  const excess = sessions.length - (MAX_SESSIONS_PER_USER - 1);
+  if (excess > 0) {
+    await prisma.refreshSession.deleteMany({
+      where: { id: { in: sessions.slice(0, excess).map((s) => s.id) } },
+    });
+  }
 };
 
 class AuthService {
@@ -85,7 +107,7 @@ class AuthService {
     return safeUser(newUser);
   }
 
-  async login({ identifier, password }) {
+  async login({ identifier, password, userAgent }) {
     const cleanIdentifier = String(identifier || '').trim();
     if (!cleanIdentifier || !password) {
       const err = new Error('กรุณากรอกชื่อผู้ใช้/อีเมล และรหัสผ่าน');
@@ -128,15 +150,19 @@ class AuthService {
       data: { lastLoginAt: new Date() },
     });
 
-    // ออก Access Token และ Refresh Token
+    // ออก Access Token และ Refresh Token (1 อุปกรณ์ = 1 เซสชัน)
+    await makeRoomForSession(user.id);
+    const sessionId = crypto.randomUUID();
     const accessToken = signAccessToken(user);
-    const refreshToken = signRefreshToken(user);
+    const refreshToken = signRefreshToken(user, sessionId);
 
-    // ทำ Token Storage: บันทึก Hash ของ Refresh Token ลงฐานข้อมูล
-    await prisma.user.update({
-      where: { id: user.id },
+    await prisma.refreshSession.create({
       data: {
-        refreshtoken: hashToken(refreshToken),
+        id: sessionId,
+        userId: user.id,
+        tokenHash: hashToken(refreshToken),
+        expiresAt: expiryOf(refreshToken),
+        userAgent: userAgent ? String(userAgent).slice(0, 255) : null,
       },
     });
 
@@ -148,8 +174,10 @@ class AuthService {
   }
 
   /**
-   * Refresh Token Rotation (RTR) & Reuse Detection
-   * หากพบว่า Refresh Token ถูกใช้ซ้ำหรือไม่ตรงกับใน DB จะทำการล้าง Token ของผู้ใช้ทันที (Revoke All Sessions)
+   * Refresh Token Rotation (RTR) ต่อเซสชัน (อุปกรณ์)
+   * - ใช้ token ถูกต้อง: หมุนเวียนออก token ใหม่
+   * - ยิง refresh ซ้อนด้วย token ใบก่อนหน้าภายในช่วงผ่อนผัน: ให้แค่ access token ใหม่
+   * - ใช้ token เก่าซ้ำเกินช่วงผ่อนผัน: ตัดเซสชันนั้นทิ้ง (เฉพาะอุปกรณ์นั้น)
    */
   async refreshToken(refreshToken) {
     if (!refreshToken) {
@@ -172,17 +200,16 @@ class AuthService {
       throw err;
     }
 
-    if (payload.typ && payload.typ !== 'refresh') {
-      const err = new Error('ประเภท Token ไม่ถูกต้อง');
+    if (payload.typ !== 'refresh' || !payload.sid) {
+      const err = new Error('ประเภท Token ไม่ถูกต้อง กรุณาเข้าสู่ระบบใหม่');
       err.statusCode = 401;
       throw err;
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: payload.id },
-    });
+    const session = await prisma.refreshSession.findUnique({ where: { id: payload.sid } });
+    const user = await prisma.user.findUnique({ where: { id: payload.id } });
 
-    if (!user) {
+    if (!user || (session && session.userId !== user.id)) {
       const err = new Error('ไม่พบข้อมูลผู้ใช้ในระบบ');
       err.statusCode = 401;
       throw err;
@@ -195,59 +222,68 @@ class AuthService {
     }
 
     const incomingHash = hashToken(refreshToken);
+    const decision = evaluateRefresh(session, incomingHash);
 
-    // ตรวจสอบ Reuse Detection / Revocation
-    if (!user.refreshtoken || user.refreshtoken !== incomingHash) {
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { refreshtoken: null },
-      });
+    if (decision === 'MISSING' || decision === 'EXPIRED') {
+      if (session) await prisma.refreshSession.deleteMany({ where: { id: session.id } });
+      const err = new Error('เซสชันหมดอายุหรือถูกยกเลิก กรุณาเข้าสู่ระบบใหม่');
+      err.statusCode = 401;
+      throw err;
+    }
 
+    if (decision === 'REUSE') {
+      await prisma.refreshSession.deleteMany({ where: { id: session.id } });
       const err = new Error('ตรวจพบความผิดปกติของเซสชัน กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
       err.statusCode = 401;
       throw err;
     }
 
-    // Token Rotation: ออก Token ชุดใหม่ทั้ง Access Token และ Refresh Token
-    const newAccessToken = signAccessToken(user);
-    const newRefreshToken = signRefreshToken(user);
+    const accessToken = signAccessToken(user);
 
-    // อัปเดต Hash ของ Refresh Token ใบใหม่ลง DB
-    await prisma.user.update({
-      where: { id: user.id },
+    if (decision === 'GRACE') {
+      return { user: safeUser(user), accessToken, refreshToken: null };
+    }
+
+    // ROTATE: เปลี่ยน token ใหม่ โดยเช็คว่ายังเป็น token เดิมอยู่ (กันสองคำขอหมุนพร้อมกัน)
+    const newRefreshToken = signRefreshToken(user, session.id);
+    const rotated = await prisma.refreshSession.updateMany({
+      where: { id: session.id, tokenHash: incomingHash },
       data: {
-        refreshtoken: hashToken(newRefreshToken),
+        prevTokenHash: incomingHash,
+        tokenHash: hashToken(newRefreshToken),
+        rotatedAt: new Date(),
+        expiresAt: expiryOf(newRefreshToken),
       },
     });
 
-    return {
-      user: safeUser(user),
-      accessToken: newAccessToken,
-      refreshToken: newRefreshToken,
-    };
+    if (rotated.count === 0) {
+      // อีกคำขอหมุนไปก่อนแล้ว ใช้ access token ใหม่ได้เลย
+      return { user: safeUser(user), accessToken, refreshToken: null };
+    }
+
+    return { user: safeUser(user), accessToken, refreshToken: newRefreshToken };
   }
 
-  async logout({ userId, refreshToken }) {
-    let targetUserId = userId;
-
-    if (!targetUserId && refreshToken) {
+  // ออกจากระบบเฉพาะอุปกรณ์นี้
+  async logout({ refreshToken }) {
+    if (refreshToken) {
       try {
         const payload = jwt.verify(refreshToken, REFRESH_SECRET);
-        targetUserId = payload.id;
+        if (payload.sid) {
+          await prisma.refreshSession.deleteMany({
+            where: { id: payload.sid, userId: payload.id },
+          });
+        }
       } catch {
-        // ignore
+        // token เสียหรือหมดอายุ ถือว่าออกจากระบบแล้ว
       }
     }
+    return true;
+  }
 
-    if (targetUserId) {
-      await prisma.user
-        .update({
-          where: { id: targetUserId },
-          data: { refreshtoken: null },
-        })
-        .catch(() => {});
-    }
-
+  // ออกจากระบบทุกอุปกรณ์
+  async logoutAll(userId) {
+    await prisma.refreshSession.deleteMany({ where: { userId } });
     return true;
   }
 
@@ -302,11 +338,9 @@ class AuthService {
     // ยกระดับความปลอดภัย: เมื่อเปลี่ยนรหัสผ่าน ให้ยกเลิก session เก่าทั้งหมดในระบบทันที
     await prisma.user.update({
       where: { id: userId },
-      data: {
-        password: hashedPassword,
-        refreshtoken: null,
-      },
+      data: { password: hashedPassword },
     });
+    await prisma.refreshSession.deleteMany({ where: { userId } });
 
     return { message: 'เปลี่ยนรหัสผ่านเรียบร้อยแล้ว' };
   }

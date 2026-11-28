@@ -22,10 +22,11 @@ export const signAccessToken = (user) => {
   );
 };
 
-export const signRefreshToken = (user) => {
+export const signRefreshToken = (user, sessionId) => {
   return jwt.sign(
     {
       id: user.id,
+      sid: sessionId,
       typ: 'refresh',
       jti: crypto.randomUUID(),
     },

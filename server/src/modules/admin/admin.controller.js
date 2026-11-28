@@ -109,12 +109,9 @@ class AdminController {
       },
     });
 
-    // หากสั่งแบน ให้ทำการ Revoke Token ของ User คนนั้นใน DB ทันที
+    // หากสั่งแบน ให้ยกเลิกเซสชันทุกอุปกรณ์ของ User คนนั้นทันที
     if (isBanned === true) {
-      await prisma.user.update({
-        where: { id },
-        data: { refreshtoken: null },
-      });
+      await prisma.refreshSession.deleteMany({ where: { userId: id } });
     }
 
     logger.info({

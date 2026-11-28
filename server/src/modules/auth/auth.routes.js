@@ -31,6 +31,7 @@ router.post('/refresh', refreshLimiter, (req, res) => authController.refreshToke
 router.post('/logout', (req, res) => authController.logout(req, res));
 
 // Protected Routes (ต้องยืนยันตัวตน)
+router.post('/logout-all', authenticate, (req, res) => authController.logoutAll(req, res));
 router.get('/me', authenticate, (req, res) => authController.me(req, res));
 router.patch('/me', authenticate, validate(updateProfileSchema), (req, res) =>
   authController.updateProfile(req, res)
