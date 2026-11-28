@@ -5,6 +5,7 @@ import { authenticate } from '../../middlewares/auth.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
 import {
   loginLimiter,
+  loginIpLimiter,
   registerLimiter,
   refreshLimiter,
 } from '../../middlewares/rateLimiter.middleware.js';
@@ -26,7 +27,7 @@ const changePasswordSchema = {
 
 // Public Routes พร้อม Rate Limiter
 router.post('/register', registerLimiter, (req, res) => authController.register(req, res));
-router.post('/login', loginLimiter, (req, res) => authController.login(req, res));
+router.post('/login', loginIpLimiter, loginLimiter, (req, res) => authController.login(req, res));
 router.post('/refresh', refreshLimiter, (req, res) => authController.refreshToken(req, res));
 router.post('/logout', (req, res) => authController.logout(req, res));
 

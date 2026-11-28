@@ -1,9 +1,18 @@
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 
-// จำกัดการล็อกอิน: ไม่เกิน 5 ครั้งต่อ 15 นาที
+// ล็อกอินพลาดซ้ำ: นับเฉพาะคำขอที่ไม่สำเร็จ แยกตาม IP + ชื่อผู้ใช้
+// (คนละบัญชีบน IP เดียวกัน เช่น wifi ห้องเรียน จะไม่ล็อกกันเอง)
+const loginIdentifier = (req) =>
+  String(req.body?.identifier || req.body?.username || req.body?.email || '')
+    .trim()
+    .toLowerCase()
+    .slice(0, 120);
+
 export const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 5,
+  max: 8,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => `${ipKeyGenerator(req.ip)}|${loginIdentifier(req)}`,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -13,10 +22,24 @@ export const loginLimiter = rateLimit({
   },
 });
 
-// จำกัดการสมัครสมาชิก: ไม่เกิน 5 บัญชีต่อ 1 ชั่วโมง
+// กันเดารหัสผ่านหลายบัญชีจาก IP เดียว (หลวมกว่าตัวบน เผื่อหลายคนใช้เน็ตเดียวกัน)
+export const loginIpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    code: 'TOO_MANY_REQUESTS',
+    message: 'พยายามเข้าสู่ระบบถี่เกินไป กรุณารอสักครู่แล้วลองใหม่อีกครั้ง',
+  },
+});
+
+// จำกัดการสมัครสมาชิก: ไม่เกิน 20 บัญชีต่อ 1 ชั่วโมงต่อ IP (เผื่อสมัครพร้อมกันในห้องเรียน)
 export const registerLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  max: 5,
+  max: 20,
   standardHeaders: true,
   legacyHeaders: false,
   message: {

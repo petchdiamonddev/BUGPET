@@ -18,6 +18,13 @@ const app = express();
 
 app.disable('x-powered-by');
 
+// ถ้าวางหลัง Nginx/Load balancer ให้ตั้ง TRUST_PROXY=จำนวนชั้น proxy (เช่น 1)
+// ไม่งั้น req.ip จะเป็น IP ของ proxy และ rate limit จะนับรวมทุกคนเป็นคนเดียว
+const trustProxyHops = Number(process.env.TRUST_PROXY);
+if (Number.isInteger(trustProxyHops) && trustProxyHops > 0) {
+  app.set('trust proxy', trustProxyHops);
+}
+
 // Allowed Origins สำหรับ CORS
 const allowedOrigins = process.env.CLIENT_ORIGIN
   ? process.env.CLIENT_ORIGIN.split(',').map((o) => o.trim())
