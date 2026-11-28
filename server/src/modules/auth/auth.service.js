@@ -9,6 +9,7 @@ import {
 } from '../../middlewares/auth.middleware.js';
 import { evaluateRefresh, MAX_SESSIONS_PER_USER } from './session.rules.js';
 import { checkPassword } from '../../utils/password.js';
+import { AppError } from '../../utils/errors.js';
 
 const USERNAME_REGEX = /^[a-zA-Z0-9_.-]{3,24}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -50,28 +51,20 @@ class AuthService {
     const cleanEmail = String(email || '').trim().toLowerCase();
 
     if (!cleanUsername || !cleanEmail || !password) {
-      const err = new Error('กรุณากรอกข้อมูลให้ครบถ้วน');
-      err.statusCode = 400;
-      throw err;
+      throw new AppError(400, 'VALIDATION_ERROR', 'กรุณากรอกข้อมูลให้ครบถ้วน');
     }
 
     if (!USERNAME_REGEX.test(cleanUsername)) {
-      const err = new Error('ชื่อผู้ใช้ต้องเป็นตัวอักษรภาษาอังกฤษ ตัวเลข หรือ _ . - และมีความยาว 3-24 ตัวอักษร');
-      err.statusCode = 400;
-      throw err;
+      throw new AppError(400, 'VALIDATION_ERROR', 'ชื่อผู้ใช้ต้องเป็นตัวอักษรภาษาอังกฤษ ตัวเลข หรือ _ . - และมีความยาว 3-24 ตัวอักษร');
     }
 
     if (!EMAIL_REGEX.test(cleanEmail)) {
-      const err = new Error('รูปแบบอีเมลไม่ถูกต้อง');
-      err.statusCode = 400;
-      throw err;
+      throw new AppError(400, 'VALIDATION_ERROR', 'รูปแบบอีเมลไม่ถูกต้อง');
     }
 
     const passwordProblem = checkPassword(password);
     if (passwordProblem) {
-      const err = new Error(passwordProblem);
-      err.statusCode = 400;
-      throw err;
+      throw new AppError(400, 'VALIDATION_ERROR', passwordProblem);
     }
 
     // ตรวจสอบชื่อผู้ใช้และอีเมลซ้ำ
@@ -85,13 +78,7 @@ class AuthService {
     });
 
     if (existing) {
-      const err = new Error(
-        existing.email === cleanEmail
-          ? 'อีเมลนี้ถูกใช้งานไปแล้ว'
-          : 'ชื่อผู้ใช้นี้ถูกใช้งานไปแล้ว'
-      );
-      err.statusCode = 409;
-      throw err;
+      throw new AppError(409, existing.email === cleanEmail ? 'EMAIL_TAKEN' : 'USERNAME_TAKEN', existing.email === cleanEmail ? 'อีเมลนี้ถูกใช้งานไปแล้ว' : 'ชื่อผู้ใช้นี้ถูกใช้งานไปแล้ว');
     }
 
     // เข้ารหัสผ่านด้วย bcrypt (Cost factor = 12)
@@ -110,9 +97,7 @@ class AuthService {
   async login({ identifier, password, userAgent }) {
     const cleanIdentifier = String(identifier || '').trim();
     if (!cleanIdentifier || !password) {
-      const err = new Error('กรุณากรอกชื่อผู้ใช้/อีเมล และรหัสผ่าน');
-      err.statusCode = 400;
-      throw err;
+      throw new AppError(400, 'VALIDATION_ERROR', 'กรุณากรอกชื่อผู้ใช้/อีเมล และรหัสผ่าน');
     }
 
     const user = await prisma.user.findFirst({
@@ -126,22 +111,17 @@ class AuthService {
 
     // ป้องกัน User Enumeration Attack โดยใช้ข้อความเดียวกันเสมอ
     if (!user) {
-      const err = new Error('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
-      err.statusCode = 401;
-      throw err;
-    }
-
-    if (user.isBanned) {
-      const err = new Error('บัญชีนี้ถูกระงับการใช้งาน กรุณาติดต่อผู้ดูแลระบบ');
-      err.statusCode = 403;
-      throw err;
+      throw new AppError(401, 'INVALID_CREDENTIALS', 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
     }
 
     const isMatch = await bcrypt.compare(String(password), user.password);
     if (!isMatch) {
-      const err = new Error('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
-      err.statusCode = 401;
-      throw err;
+      throw new AppError(401, 'INVALID_CREDENTIALS', 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
+    }
+
+    // เช็คแบนหลังตรวจรหัสผ่าน ไม่ให้คนเดาชื่อผู้ใช้แล้วรู้ว่าบัญชีไหนโดนแบน
+    if (user.isBanned) {
+      throw new AppError(403, 'ACCOUNT_BANNED', 'บัญชีนี้ถูกระงับการใช้งาน กรุณาติดต่อผู้ดูแลระบบ');
     }
 
     // บันทึกเวลาเข้าใช้งานล่าสุด
@@ -181,9 +161,7 @@ class AuthService {
    */
   async refreshToken(refreshToken) {
     if (!refreshToken) {
-      const err = new Error('ไม่พบ Refresh Token ในระบบ');
-      err.statusCode = 401;
-      throw err;
+      throw new AppError(401, 'REFRESH_TOKEN_MISSING', 'ไม่พบ Refresh Token ในระบบ');
     }
 
     let payload;
@@ -191,34 +169,22 @@ class AuthService {
       payload = jwt.verify(refreshToken, REFRESH_SECRET);
     } catch (jwtErr) {
       const isExpired = jwtErr.name === 'TokenExpiredError';
-      const err = new Error(
-        isExpired
-          ? 'Refresh Token หมดอายุ กรุณาเข้าสู่ระบบใหม่'
-          : 'Refresh Token ไม่ถูกต้อง'
-      );
-      err.statusCode = 401;
-      throw err;
+      throw new AppError(401, isExpired ? 'REFRESH_TOKEN_EXPIRED' : 'REFRESH_TOKEN_INVALID', isExpired ? 'Refresh Token หมดอายุ กรุณาเข้าสู่ระบบใหม่' : 'Refresh Token ไม่ถูกต้อง');
     }
 
     if (payload.typ !== 'refresh' || !payload.sid) {
-      const err = new Error('ประเภท Token ไม่ถูกต้อง กรุณาเข้าสู่ระบบใหม่');
-      err.statusCode = 401;
-      throw err;
+      throw new AppError(401, 'REFRESH_TOKEN_INVALID', 'ประเภท Token ไม่ถูกต้อง กรุณาเข้าสู่ระบบใหม่');
     }
 
     const session = await prisma.refreshSession.findUnique({ where: { id: payload.sid } });
     const user = await prisma.user.findUnique({ where: { id: payload.id } });
 
     if (!user || (session && session.userId !== user.id)) {
-      const err = new Error('ไม่พบข้อมูลผู้ใช้ในระบบ');
-      err.statusCode = 401;
-      throw err;
+      throw new AppError(401, 'USER_NOT_FOUND', 'ไม่พบข้อมูลผู้ใช้ในระบบ');
     }
 
     if (user.isBanned) {
-      const err = new Error('บัญชีนี้ถูกระงับการใช้งาน');
-      err.statusCode = 403;
-      throw err;
+      throw new AppError(403, 'ACCOUNT_BANNED', 'บัญชีนี้ถูกระงับการใช้งาน');
     }
 
     const incomingHash = hashToken(refreshToken);
@@ -226,16 +192,12 @@ class AuthService {
 
     if (decision === 'MISSING' || decision === 'EXPIRED') {
       if (session) await prisma.refreshSession.deleteMany({ where: { id: session.id } });
-      const err = new Error('เซสชันหมดอายุหรือถูกยกเลิก กรุณาเข้าสู่ระบบใหม่');
-      err.statusCode = 401;
-      throw err;
+      throw new AppError(401, 'SESSION_REVOKED', 'เซสชันหมดอายุหรือถูกยกเลิก กรุณาเข้าสู่ระบบใหม่');
     }
 
     if (decision === 'REUSE') {
       await prisma.refreshSession.deleteMany({ where: { id: session.id } });
-      const err = new Error('ตรวจพบความผิดปกติของเซสชัน กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
-      err.statusCode = 401;
-      throw err;
+      throw new AppError(401, 'SESSION_REUSE_DETECTED', 'ตรวจพบความผิดปกติของเซสชัน กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
     }
 
     const accessToken = signAccessToken(user);
@@ -292,9 +254,7 @@ class AuthService {
       where: { id: userId },
     });
     if (!user) {
-      const err = new Error('ไม่พบข้อมูลผู้ใช้');
-      err.statusCode = 404;
-      throw err;
+      throw new AppError(404, 'USER_NOT_FOUND', 'ไม่พบข้อมูลผู้ใช้');
     }
     return safeUser(user);
   }
@@ -313,23 +273,17 @@ class AuthService {
   async changePassword(userId, { currentPassword, newPassword }) {
     const passwordProblem = checkPassword(newPassword);
     if (passwordProblem) {
-      const err = new Error(passwordProblem);
-      err.statusCode = 400;
-      throw err;
+      throw new AppError(400, 'VALIDATION_ERROR', passwordProblem);
     }
 
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
-      const err = new Error('ไม่พบข้อมูลผู้ใช้');
-      err.statusCode = 404;
-      throw err;
+      throw new AppError(404, 'USER_NOT_FOUND', 'ไม่พบข้อมูลผู้ใช้');
     }
 
     const isMatch = await bcrypt.compare(String(currentPassword || ''), user.password);
     if (!isMatch) {
-      const err = new Error('รหัสผ่านปัจจุบันไม่ถูกต้อง');
-      err.statusCode = 400;
-      throw err;
+      throw new AppError(400, 'WRONG_PASSWORD', 'รหัสผ่านปัจจุบันไม่ถูกต้อง');
     }
 
     const hashedPassword = await bcrypt.hash(String(newPassword), 12);
