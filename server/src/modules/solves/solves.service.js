@@ -41,17 +41,27 @@ class SolvesService {
     }
 
     // บันทึกผลการแก้โจทย์และเพิ่มคะแนนแบบ Atomic Transaction
-    const [solveRecord, updatedUser] = await prisma.$transaction([
-      prisma.solve.create({
-        data: { userId: user.id, labId },
-        select: { solvedAt: true },
-      }),
-      prisma.user.update({
-        where: { id: user.id },
-        data: { points: { increment: lab.points } },
-        select: { id: true, username: true, points: true },
-      }),
-    ]);
+    let solveRecord;
+    let updatedUser;
+    try {
+      [solveRecord, updatedUser] = await prisma.$transaction([
+        prisma.solve.create({
+          data: { userId: user.id, labId },
+          select: { solvedAt: true },
+        }),
+        prisma.user.update({
+          where: { id: user.id },
+          data: { points: { increment: lab.points } },
+          select: { id: true, username: true, points: true },
+        }),
+      ]);
+    } catch (err) {
+      // ส่ง flag ถูกพร้อมกันสองคำขอ: อีกคำขอบันทึกไปก่อนแล้ว (ชน unique userId+labId)
+      if (err?.code === 'P2002') {
+        throw badRequest('คุณเคยพิชิตโจทย์แล็บนี้ไปแล้ว', 'ALREADY_SOLVED');
+      }
+      throw err;
+    }
 
     logger.info({ msg: 'Lab solved', userId: user.id, labId, pointsAwarded: lab.points });
 
