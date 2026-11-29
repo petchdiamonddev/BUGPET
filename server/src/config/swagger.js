@@ -440,6 +440,27 @@ export const swaggerDocument = {
       },
     },
     '/api/admin/users/{id}': {
+      get: {
+        tags: ['Admin'],
+        summary: 'ดูรายละเอียดผู้ใช้ พร้อมด่านที่แก้แล้ว เหรียญ และจำนวนเซสชันที่ยังใช้งานอยู่',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'สำเร็จ' },
+          404: { description: 'ไม่พบผู้ใช้' },
+        },
+      },
+      delete: {
+        tags: ['Admin'],
+        summary: 'ลบผู้ใช้ (ลบตัวเองและลบบัญชี ADMIN ไม่ได้ ต้องลดสิทธิ์ก่อน)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'ลบสำเร็จ' },
+          400: { description: 'SELF_MODIFICATION หรือ ADMIN_PROTECTED' },
+          404: { description: 'ไม่พบผู้ใช้' },
+        },
+      },
       patch: {
         tags: ['Admin'],
         summary: 'ปรับเปลี่ยนสิทธิ์ (Role) หรือแบน/ปลดแบนผู้ใช้ (มีระบบป้องกันแบนตัวเอง)',
@@ -461,6 +482,58 @@ export const swaggerDocument = {
         responses: {
           200: { description: 'อัปเดตสถานะสำเร็จ' },
           400: { description: 'ไม่อนุญาตให้แก้ไขสิทธิ์ของตัวเอง' },
+        },
+      },
+    },
+    '/api/admin/users/{id}/reset-password': {
+      post: {
+        tags: ['Admin'],
+        summary: 'รีเซ็ตรหัสผ่านให้ผู้ใช้ (ผู้ใช้ต้องล็อกอินใหม่ทุกอุปกรณ์)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['newPassword'],
+                properties: { newPassword: { type: 'string', minLength: 8 } },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'รีเซ็ตสำเร็จ' },
+          400: { description: 'รหัสผ่านไม่ผ่านเงื่อนไข, SELF_MODIFICATION หรือ ADMIN_PROTECTED' },
+          404: { description: 'ไม่พบผู้ใช้' },
+        },
+      },
+    },
+    '/api/admin/users/{id}/solves': {
+      delete: {
+        tags: ['Admin'],
+        summary: 'ล้างผลการแก้โจทย์ทั้งหมดของผู้ใช้ และคำนวณคะแนนใหม่',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'ล้างสำเร็จ' },
+          404: { description: 'ไม่พบผู้ใช้' },
+        },
+      },
+    },
+    '/api/admin/users/{id}/solves/{labId}': {
+      delete: {
+        tags: ['Admin'],
+        summary: 'ล้างผลโจทย์แล็บเดียวของผู้ใช้ และคำนวณคะแนนใหม่',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+          { name: 'labId', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'ล้างสำเร็จ' },
+          404: { description: 'ไม่พบผู้ใช้ หรือผู้ใช้ยังไม่ได้แก้โจทย์นี้' },
         },
       },
     },

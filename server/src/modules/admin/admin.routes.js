@@ -26,6 +26,7 @@ const userQuerySchema = {
   query: z.object({
     search: optionalText(120, 'คำค้น'),
     role: optionalEnum(['ADMIN', 'USER'], 'สิทธิ์ผู้ใช้'),
+    banned: optionalEnum(['true', 'false'], 'สถานะแบน'),
     page: optionalInt(1, 100000, 1, 'หน้า'),
     limit: optionalInt(1, 100, 50, 'จำนวนต่อหน้า'),
   }),
@@ -44,6 +45,32 @@ router.patch(
     }),
   }),
   (req, res) => adminController.updateUser(req, res)
+);
+
+const userIdParam = z.coerce.number().int().positive('ผู้ใช้ไม่ถูกต้อง');
+const labIdParam = z.coerce.number().int().positive('Lab id ไม่ถูกต้อง');
+
+router.get('/users/:id', validate({ params: z.object({ id: userIdParam }) }), (req, res) =>
+  adminController.getUser(req, res)
+);
+router.delete('/users/:id', validate({ params: z.object({ id: userIdParam }) }), (req, res) =>
+  adminController.deleteUser(req, res)
+);
+router.post(
+  '/users/:id/reset-password',
+  validate({
+    params: z.object({ id: userIdParam }),
+    body: z.object({ newPassword: z.string().min(8, 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 8 ตัวอักษร') }),
+  }),
+  (req, res) => adminController.resetUserPassword(req, res)
+);
+router.delete('/users/:id/solves', validate({ params: z.object({ id: userIdParam }) }), (req, res) =>
+  adminController.clearUserSolves(req, res)
+);
+router.delete(
+  '/users/:id/solves/:labId',
+  validate({ params: z.object({ id: userIdParam, labId: labIdParam }) }),
+  (req, res) => adminController.clearUserSolves(req, res)
 );
 
 // Lab Management (รวมแล็บ Inactive และเปิดเผย Flag สำหรับ Admin)
