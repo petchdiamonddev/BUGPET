@@ -1,0 +1,26 @@
+{
+  "name": "ecommerce-lab",
+  "description": "ร้านค้าออนไลน์ PetShop E-Commerce (ภาษาไทย) ที่เลือกจุดช่องโหว่ได้ผ่าน LAB_CONFIG",
+  "slots": {
+    "product_search": {
+      "variants": ["secure", "sqli"],
+      "title": "ค้นหาสินค้า",
+      "vulnerability": "SQL Injection (UNION-based)"
+    },
+    "order_access": {
+      "variants": ["secure", "idor"],
+      "title": "ดูรายละเอียดคำสั่งซื้อ",
+      "vulnerability": "IDOR / Broken Access Control"
+    },
+    "checkout": {
+      "variants": ["secure", "price_tampering"],
+      "title": "ชำระเงินและสั่งซื้อสินค้า",
+      "vulnerability": "Business Logic / Price Tampering"
+    },
+    "reviews": {
+      "variants": ["secure", "stored_xss"],
+      "title": "รีวิวสินค้า",
+      "vulnerability": "Stored XSS"
+    }
+  }
+}
