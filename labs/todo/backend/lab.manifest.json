@@ -1,0 +1,26 @@
+{
+  "name": "todo-lab",
+  "description": "ระบบจัดการงาน Todo & Ops Tools ที่เลือกจุดช่องโหว่ได้ผ่าน LAB_CONFIG",
+  "slots": {
+    "diagnostics": {
+      "variants": ["secure", "cmd_injection"],
+      "title": "ตรวจสอบเครือข่าย (Ping)",
+      "vulnerability": "OS Command Injection"
+    },
+    "link_preview": {
+      "variants": ["secure", "ssrf"],
+      "title": "ดึงชื่อหน้าเว็บจากลิงก์",
+      "vulnerability": "Server-Side Request Forgery (SSRF)"
+    },
+    "export": {
+      "variants": ["secure", "path_traversal"],
+      "title": "ดาวน์โหลดไฟล์ส่งออก",
+      "vulnerability": "Path Traversal"
+    },
+    "template": {
+      "variants": ["secure", "ssti"],
+      "title": "เรนเดอร์รายงานข้อความ",
+      "vulnerability": "Server-Side Template Injection (SSTI)"
+    }
+  }
+}
