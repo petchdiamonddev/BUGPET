@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PetBank — ธนาคารจำลองเพื่อการเรียนรู้</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #e2e8f0; padding: 24px; }
+    .wrap { max-width: 900px; margin: 0 auto; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; border-bottom: 1px solid #334155; padding-bottom: 16px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    h1 { margin: 0; font-size: 22px; color: #38bdf8; }
+    h2 { margin: 0 0 12px; font-size: 17px; color: #f8fafc; }
+    input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; margin-bottom: 10px; }
+    button { background: #0284c7; color: #fff; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    button:hover { background: #0369a1; }
+    button.secondary { background: #334155; }
+    .balance { font-size: 28px; font-weight: 700; color: #4ade80; }
+    .msg { padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; background: #0f172a; border-left: 4px solid #38bdf8; white-space: pre-wrap; }
+    .tx-item { padding: 8px 0; border-bottom: 1px solid #334155; font-size: 14px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div>
+        <h1>PetBank — ธนาคารจำลอง</h1>
+        <small style="color:#94a3b8">ระบบฝึกทักษะความปลอดภัยไซเบอร์ (BUGPET Lab)</small>
+      </div>
+      <button id="logoutBtn" class="secondary hidden" onclick="logout()">ออกจากระบบ</button>
+    </div>
+
+    <div id="statusMsg" class="msg hidden"></div>
+
+    <div id="authSection" class="grid">
+      <div class="card">
+        <h2>เข้าสู่ระบบ</h2>
+        <p style="font-size:13px;color:#94a3b8">บัญชีตัวอย่าง: <code>somchai@petbank.lab</code> / <code>Somchai@2026</code></p>
+        <input id="loginEmail" type="email" placeholder="อีเมล" value="somchai@petbank.lab" />
+        <input id="loginPass" type="password" placeholder="รหัสผ่าน" value="Somchai@2026" />
+        <button onclick="login()">เข้าสู่ระบบ</button>
+      </div>
+
+      <div class="card">
+        <h2>สมัครสมาชิกใหม่</h2>
+        <input id="regName" placeholder="ชื่อ-นามสกุล" />
+        <input id="regEmail" type="email" placeholder="อีเมล" />
+        <input id="regPass" type="password" placeholder="รหัสผ่าน (อย่างน้อย 6 ตัว)" />
+        <button onclick="register()">เปิดบัญชี (รับฟรี 1,000 บาท)</button>
+      </div>
+
+      <div class="card">
+        <h2>กู้คืนบัญชีด้วย OTP</h2>
+        <input id="otpEmail" type="email" placeholder="อีเมลบัญชี (เช่น admin@petbank.lab)" value="admin@petbank.lab" />
+        <input id="otpCode" placeholder="รหัส OTP" />
+        <button onclick="verifyOtp()">ยืนยัน OTP</button>
+      </div>
+    </div>
+
+    <div id="appSection" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+          <div>
+            <div id="userName" style="font-weight:700;font-size:18px;"></div>
+            <div id="userAcc" style="color:#94a3b8;font-size:14px;"></div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:13px;color:#94a3b8">ยอดเงินคงเหลือ</div>
+            <div id="userBalance" class="balance">0.00 บาท</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h2>โอนเงินระหว่างบัญชี</h2>
+          <input id="toAcc" placeholder="เลขบัญชีปลายทาง (เช่น 100-000-0001)" />
+          <input id="transferAmt" type="number" placeholder="จำนวนเงิน (บาท)" />
+          <input id="transferMemo" placeholder="บันทึกช่วยจำ" />
+          <button onclick="transfer()">ยืนยันการโอนเงิน</button>
+        </div>
+
+        <div class="card">
+          <h2>แลกโค้ดโบนัส &amp; ตู้เซฟ VIP</h2>
+          <input id="voucherCode" placeholder="โค้ดโบนัส (ลอง: WELCOME1500)" value="WELCOME1500" />
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button onclick="redeemVoucher()">แลกโค้ด (+1,500 บาท)</button>
+            <button class="secondary" onclick="unlockVault()">ปลดล็อกตู้เซฟ VIP (3,000 บาท)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>ดูสลิป &amp; ประวัติธุรกรรม</h2>
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+          <input id="slipId" type="number" placeholder="เลขที่รายการ (เช่น 1, 2)" style="margin:0;max-width:220px;" />
+          <button onclick="viewSlip()">เปิดดูสลิป</button>
+        </div>
+        <div id="txList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const showMsg = (text) => {
+      const el = document.getElementById("statusMsg");
+      el.textContent = text;
+      el.classList.remove("hidden");
+    };
+
+    const api = async (path, method = "GET", body = null, extraHeaders = {}) => {
+      const res = await fetch(path, {
+        method,
+        headers: { "content-type": "application/json", ...extraHeaders },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "เกิดข้อผิดพลาด");
+      return data;
+    };
+
+    const refresh = async () => {
+      try {
+        const { user } = await api("/api/me");
+        document.getElementById("authSection").classList.add("hidden");
+        document.getElementById("appSection").classList.remove("hidden");
+        document.getElementById("logoutBtn").classList.remove("hidden");
+        document.getElementById("userName").textContent = `${user.full_name} (${user.email})`;
+        document.getElementById("userAcc").textContent = `เลขบัญชี: ${user.account_no}`;
+        document.getElementById("userBalance").textContent = `${Number(user.balance).toLocaleString()} บาท`;
+
+        const { transactions } = await api("/api/transactions");
+        document.getElementById("txList").innerHTML = transactions.length
+          ? transactions.map(t => `<div class="tx-item">#${t.id} | ${t.from_account} → ${t.to_account} | <b>${t.amount} บาท</b> | ${t.memo || ""}</div>`).join("")
+          : "<div style='color:#94a3b8'>ยังไม่มีรายการธุรกรรม</div>";
+      } catch {
+        document.getElementById("authSection").classList.remove("hidden");
+        document.getElementById("appSection").classList.add("hidden");
+        document.getElementById("logoutBtn").classList.add("hidden");
+      }
+    };
+
+    async function login() {
+      try {
+        await api("/api/auth/login", "POST", {
+          email: document.getElementById("loginEmail").value,
+          password: document.getElementById("loginPass").value,
+        });
+        showMsg("เข้าสู่ระบบสำเร็จ");
+        refresh();
+      } catch (e) { showMsg(e.message); }
+    }
+
+    async function register() {
+      try {
+        await api("/api/auth/register", "POST", {
+          full_name: document.getElementById("regName").value,
+          email: document.getElementById("regEmail").value,
+          password: document.getElementById("regPass").value,
+        });
+        showMsg("สมัครสมาชิกสำเร็จ");
+        refresh();
+      } catch (e) { showMsg(e.message); }
+    }
+
+    async function logout() {
+      await api("/api/auth/logout", "POST");
+      showMsg("ออกจากระบบแล้ว");
+      refresh();
+    }
+
+    async function transfer() {
+      try {
+        const { csrfToken } = await api("/api/csrf-token");
+        const res = await api("/api/transfer", "POST", {
+          toAccount: document.getElementById("toAcc").value,
+          amount: Number(document.getElementById("transferAmt").value),
+          memo: document.getElementById("transferMemo").value,
+        }, { "x-csrf-token": csrfToken });
+        showMsg(`${res.message} (เลขที่รายการ #${res.transactionId})`);
+        refresh();
+      } catch (e) { showMsg(e.message); }
+    }
+
+    async function redeemVoucher() {
+      try {
+        const res = await api("/api/voucher/redeem", "POST", {
+          code: document.getElementById("voucherCode").value,
+        });
+        showMsg(res.message);
+        refresh();
+      } catch (e) { showMsg(e.message); }
+    }
+
+    async function unlockVault() {
+      try {
+        const res = await api("/api/vault/unlock", "POST");
+        showMsg(`${res.message}\nFlag: ${res.flag}`);
+        refresh();
+      } catch (e) { showMsg(e.message); }
+    }
+
+    async function viewSlip() {
+      try {
+        const id = document.getElementById("slipId").value;
+        const { transaction: t } = await api(`/api/transactions/${id}`);
+        showMsg(`สลิป #${t.id}\nจาก: ${t.from_account} -> ${t.to_account}\nจำนวน: ${t.amount} บาท\nหมายเหตุ: ${t.memo}`);
+      } catch (e) { showMsg(e.message); }
+    }
+
+    async function verifyOtp() {
+      try {
+        const res = await api("/api/auth/verify-otp", "POST", {
+          email: document.getElementById("otpEmail").value,
+          otp: document.getElementById("otpCode").value,
+        });
+        showMsg(res.flag ? `${res.message}\nFlag: ${res.flag}` : res.message);
+      } catch (e) { showMsg(e.message); }
+    }
+
+    refresh();
+  </script>
+</body>
+</html>

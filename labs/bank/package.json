@@ -1,0 +1,20 @@
+{
+  "name": "petbank-lab",
+  "version": "1.0.0",
+  "description": "ธนาคารจำลอง PetBank (ภาษาไทย) ที่เลือกจุดช่องโหว่ได้ผ่าน LAB_CONFIG",
+  "main": "src/index.js",
+  "license": "MIT",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node --test tests/slots.test.js"
+  },
+  "dependencies": {
+    "bcrypt": "^5.1.1",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.1",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.13.1"
+  }
+}

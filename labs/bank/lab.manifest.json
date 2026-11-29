@@ -1,0 +1,26 @@
+{
+  "name": "petbank-lab",
+  "description": "ธนาคารจำลอง PetBank (ภาษาไทย) ที่เลือกจุดช่องโหว่ได้ผ่าน LAB_CONFIG",
+  "slots": {
+    "voucher": {
+      "variants": ["secure", "race_condition"],
+      "title": "แลกโค้ดโบนัสเงินฝาก",
+      "vulnerability": "Race Condition (ใช้โค้ดซ้ำพร้อมกัน)"
+    },
+    "statement": {
+      "variants": ["secure", "idor"],
+      "title": "ดูสลิปรายการโอนเงิน",
+      "vulnerability": "IDOR / Broken Access Control"
+    },
+    "transfer_csrf": {
+      "variants": ["secure", "csrf"],
+      "title": "โอนเงินระหว่างบัญชี",
+      "vulnerability": "Cross-Site Request Forgery (CSRF)"
+    },
+    "otp": {
+      "variants": ["secure", "weak_otp"],
+      "title": "กู้คืนบัญชีด้วยรหัส OTP",
+      "vulnerability": "Weak OTP & Missing Rate Limit"
+    }
+  }
+}

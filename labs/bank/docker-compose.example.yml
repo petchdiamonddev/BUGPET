@@ -1,0 +1,22 @@
+# ตัวอย่างรัน lab 1 instance (แพลตฟอร์มจะสร้างแบบนี้ให้อัตโนมัติในภายหลัง)
+services:
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: lab, POSTGRES_PASSWORD: lab, POSTGRES_DB: lab }
+  lab:
+    build: .
+    depends_on: [db]
+    ports: ["3001:3001"]
+    environment:
+      JWT_KEY: change-me-to-a-long-random-string
+      LAB_FLAG: FLAG{change-me}
+      LAB_CONFIG: voucher=race_condition
+      PROD_DB_USERNAME: lab
+      PROD_DB_PASSWORD: lab
+      PROD_DB_NAME: lab
+      PROD_DB_HOSTNAME: db
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 200
