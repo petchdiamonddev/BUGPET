@@ -1,0 +1,26 @@
+{
+  "name": "conduit-lab",
+  "description": "เว็บบล็อก Conduit (RealWorld) ที่เลือกจุดช่องโหว่ได้ผ่าน LAB_CONFIG",
+  "slots": {
+    "search": {
+      "variants": ["secure", "sqli"],
+      "title": "ค้นหาบทความ",
+      "vulnerability": "SQL Injection (UNION-based)"
+    },
+    "article_access": {
+      "variants": ["secure", "idor"],
+      "title": "แก้ไข/ลบบทความและคอมเมนต์",
+      "vulnerability": "IDOR / Broken Access Control"
+    },
+    "profile_update": {
+      "variants": ["secure", "mass_assignment"],
+      "title": "แก้ไขโปรไฟล์",
+      "vulnerability": "Mass Assignment"
+    },
+    "jwt": {
+      "variants": ["secure", "weak_secret"],
+      "title": "โทเคนล็อกอิน",
+      "vulnerability": "JWT ใช้ secret อ่อน"
+    }
+  }
+}
