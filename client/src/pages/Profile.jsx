@@ -62,8 +62,8 @@ function Edit() {
           <Avatar name={user.username} size="lg" />
           <div><b>รูปประจำตัว</b><p className="note">สร้างอัตโนมัติจากชื่อผู้ใช้ ชื่อเดิมจะได้ลายเดิมเสมอ</p></div>
         </div>
-        <div><label className="l">ชื่อผู้ใช้</label><input className="in" value={user.username} disabled /><div className="help">เปลี่ยนชื่อผู้ใช้ยังไม่รองรับ</div></div>
-        <div><label className="l">อีเมล</label><input className="in" value={user.email} disabled /></div>
+        <div><label className="l" htmlFor="pf-user">ชื่อผู้ใช้</label><input id="pf-user" className="in" value={user.username} disabled /><div className="help">เปลี่ยนชื่อผู้ใช้ยังไม่รองรับ</div></div>
+        <div><label className="l" htmlFor="pf-email">อีเมล</label><input id="pf-email" className="in" value={user.email} disabled /></div>
         <div>
           <label className="l" htmlFor="bio">แนะนำตัว</label>
           <textarea id="bio" className="in" rows={3} maxLength={280} value={bio} onChange={(e) => setBio(e.target.value)} />
@@ -100,7 +100,7 @@ function Security() {
   const [busy, setBusy] = useState(false);
   const score = pwScore(f.b);
   const L = ['', 'อ่อนมาก', 'พอใช้', 'ดี', 'แข็งแรง'];
-  const C = ['', 'var(--dg)', 'var(--md)', 'var(--te)', 'var(--ez)'];
+  const C = ['', 'var(--dg)', 'var(--md)', 'var(--te)', 'var(--ezt)'];
   const set = (k) => (e) => { setF({ ...f, [k]: e.target.value }); if (er[k]) setEr({ ...er, [k]: undefined }); };
 
   const submit = async (e) => {
@@ -136,7 +136,7 @@ function Security() {
             <div className="note" style={{ marginTop: 6, color: score ? C[score] : undefined }}>{score ? `ความแข็งแรง: ${L[score]}` : 'พิมพ์รหัสผ่านใหม่เพื่อดูความแข็งแรง'}</div>
             <ul className="ul mt" style={{ marginTop: 8, gap: 4 }}>
               {pwRules(f.b).map(([ok, t]) => (
-                <li key={t} className="note" style={{ color: ok ? 'var(--ez)' : 'var(--mu)' }}>{ok ? <Check size={14} /> : <X size={14} />}{t}</li>
+                <li key={t} className="note" style={{ color: ok ? 'var(--ezt)' : 'var(--mu)' }}>{ok ? <Check size={14} /> : <X size={14} />}{t}</li>
               ))}
             </ul>
           </div>

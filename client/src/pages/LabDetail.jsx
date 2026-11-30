@@ -87,7 +87,7 @@ export default function LabDetail() {
           </section>
           {result?.isCorrect && (
             <section className="card" style={{ borderColor: 'var(--ez)' }}>
-              <div className="h" style={{ color: 'var(--ez)' }}>{result.isFirstBlood ? 'First Blood! ' : ''}พิชิตด่านสำเร็จ</div>
+              <div className="h" style={{ color: 'var(--ezt)' }}>{result.isFirstBlood ? 'First Blood! ' : ''}พิชิตด่านสำเร็จ</div>
               <div className="pad stack">
                 <div className="kv" style={{ padding: 0 }}><span>คะแนนที่ได้</span><b>+{result.earnedPoints}{result.bonusPoints ? ` (โบนัส +${result.bonusPoints})` : ''}</b></div>
                 <div className="kv" style={{ padding: 0 }}><span>คะแนนรวม</span><b>{fmt(result.totalPoints)}</b></div>
