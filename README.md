@@ -32,6 +32,17 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
 บัญชี admin จาก seed: username `admin` รหัสผ่านตาม `SEED_PASSWORD` ใน `.env` (ถ้าไม่ตั้งจะเป็นค่าตัวอย่างที่เห็นในไฟล์ `prisma/seed.js` ใช้เฉพาะตอนพัฒนา)
 
+### 3) หน้าเว็บ (client)
+
+```bash
+cd client
+npm install
+npm run dev        # http://localhost:5173 (ส่งคำขอ /api ต่อไปที่ localhost:3000)
+```
+
+ถ้า backend อยู่พอร์ตอื่น ตั้ง `API_URL=http://localhost:4000 npm run dev` ตอนรันครับ
+หน้าแอดมินจะเห็นเฉพาะบัญชี role ADMIN (ได้จาก `npm run db:seed`)
+
 ### ถ้า DB เดิมสร้างด้วย `prisma db push`
 
 migration ชุดเก่าสร้างไม่ครบ (ขาดตาราง Lab, Solve ฯลฯ) ตอนนี้เติมแล้วในไฟล์ `20261122000000_sync_schema` ถ้า DB ของคุณมีตารางอยู่แล้ว ให้เลือกอย่างใดอย่างหนึ่ง
