@@ -67,11 +67,11 @@ export function LabCard({ lab }) {
         </div>
       </div>
       <div className="f">
-        <span>{fmt(lab.solvesCount)} คนผ่านแล้ว · ~{lab.timeoutMin} นาที</span>
+        <span>{fmt(lab.solvesCount)} คนผ่านแล้ว</span>
         {lab.isSolved ? (
           <span className="ok"><Check size={14} />ผ่านแล้ว</span>
         ) : (
-          <span style={{ color: 'var(--pr)', fontWeight: 600 }}>เปิดด่าน →</span>
+          <span style={{ color: 'var(--pr)', fontWeight: 600 }}>เปิดด่าน</span>
         )}
       </div>
     </Link>
@@ -85,10 +85,22 @@ export function LeaderRow({ e, meId }) {
       <span className={`rk ${e.rank <= 3 ? 'r' + e.rank : ''}`}>{e.rank}</span>
       <Avatar name={e.username} size="sm" />
       <div className="nm">
-        <b>{e.username}{me && <span className="you">คุณ</span>}</b>
+        <b><Link to={`/players/${e.id}`} className="plink">{e.username}</Link>{me && <span className="you">คุณ</span>}</b>
         <span>ผ่าน {e.solvesCount} ด่าน</span>
       </div>
       <div className="pts"><b>{fmt(e.points)}</b><span>คะแนน</span></div>
+    </div>
+  );
+}
+
+// แถบเลเวล: เลเวลปัจจุบัน และคะแนนที่ต้องเก็บอีกเท่าไรจะขึ้นเลเวลถัดไป
+export function LevelBar({ level }) {
+  if (!level) return null;
+  const pct = Math.min(100, Math.round((level.xp / level.xpToNext) * 100));
+  return (
+    <div>
+      <div className="kv" style={{ padding: 0 }}><span>เลเวล {level.level}</span><b>อีก {fmt(level.xpToNext - level.xp)} คะแนนถึงเลเวล {level.level + 1}</b></div>
+      <div className="prog te" style={{ marginTop: 8 }} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="ความคืบหน้าเลเวล"><i style={{ width: `${pct}%` }} /></div>
     </div>
   );
 }

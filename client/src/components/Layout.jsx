@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { Bug, BookOpen, Trophy, Award, User, Shield, LogOut, Lock, Home } from 'lucide-react';
 import { useAuth } from '../auth.jsx';
+import { useInstance, clock } from '../instance.jsx';
 import { Avatar } from './ui.jsx';
 import { fmt } from '../util.js';
 
@@ -78,7 +79,7 @@ function Footer() {
             {user ? <Link to="/profile">โปรไฟล์</Link> : <><Link to="/login">เข้าสู่ระบบ</Link><Link to="/register">สมัครฟรี</Link></>}
           </nav>
         </div>
-        <div className="fb">© 2026 BUGPET · โปรเจกต์เพื่อการศึกษา · ห้ามโจมตีระบบนอกห้องแล็บ</div>
+        <div className="fb"><span>© 2026 BUGPET โปรเจกต์เพื่อการศึกษา</span><span>ห้ามโจมตีระบบนอกห้องแล็บ</span></div>
       </div>
     </footer>
   );
@@ -102,6 +103,23 @@ function Tabs() {
   );
 }
 
+// แถบด่านที่กำลังรันอยู่ แสดงทุกหน้า ยกเว้นหน้าด่านนั้นเอง
+function Dock() {
+  const { instance, left } = useInstance();
+  const loc = useLocation();
+  if (!instance || loc.pathname === `/labs/${instance.labId}`) return null;
+  return (
+    <div id="dock" role="status">
+      <div className="dr">
+        <span className="chip te"><span className="dot" />รันอยู่</span>
+        <div className="t"><b>{instance.labTitle}</b><span>ปิดอัตโนมัติเมื่อหมดเวลา</span></div>
+        <span className="tm">{clock(left)}</span>
+        <Link className="btn pr sm" to={`/labs/${instance.labId}`}>กลับไปที่ด่าน</Link>
+      </div>
+    </div>
+  );
+}
+
 export function Layout() {
   const { pathname } = useLocation();
   useEffect(() => {
@@ -112,6 +130,7 @@ export function Layout() {
       <Nav />
       <main className="wrap"><Outlet /></main>
       <Footer />
+      <Dock />
       <Tabs />
     </>
   );

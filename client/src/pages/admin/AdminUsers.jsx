@@ -147,7 +147,7 @@ export default function AdminUsers() {
             </div>
           </section>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10, flexWrap: 'wrap', gap: 8 }}>
-            <p className="note">ทั้งหมด {fmt(meta?.total)} คน · คลิกแถวเพื่อดูรายละเอียดและจัดการบัญชี</p>
+            <p className="note">ทั้งหมด {fmt(meta?.total)} คน คลิกแถวเพื่อดูรายละเอียดและจัดการบัญชี</p>
             {meta?.pages > 1 && (
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <button className="btn gh sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>ก่อนหน้า</button>

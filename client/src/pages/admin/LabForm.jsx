@@ -1,9 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Plus, Trash2 } from 'lucide-react';
 import { api } from '../../api.js';
 import { Loading, ErrorBox, useToast } from '../../components/ui.jsx';
 
-const blank = { title: '', description: '', difficulty: 'EASY', dockerImage: 'nginx:alpine', flag: '', points: 100, timeoutMin: 60, tags: '', isActive: true };
+const blank = { title: '', description: '', difficulty: 'EASY', dockerImage: 'nginx:alpine', flag: '', points: 100, timeoutMin: 60, tags: '', isActive: true, hints: [], slots: [] };
+
+const SLOT_KEY = /^[a-z][a-z0-9_]{0,31}$/;
+const splitVariants = (s) => [...new Set(['secure', ...s.split(',').map((v) => v.trim()).filter(Boolean)])];
+
+// แปลง slots/config จาก API เป็นแถวที่แก้ในฟอร์มได้ และกลับกัน
+const toRows = (slots = {}, config = {}) => Object.entries(slots).map(([key, vs]) => ({ key, variants: vs.filter((v) => v !== 'secure').join(', '), value: config[key] ?? 'secure' }));
 
 export default function LabForm() {
   const { id } = useParams();
@@ -19,7 +26,7 @@ export default function LabForm() {
   useEffect(() => {
     if (!edit) return;
     api(`/admin/labs/${id}`)
-      .then((r) => { setF({ ...r.data, tags: r.data.tags.join(', ') }); setState({ loading: false, error: null }); })
+      .then((r) => { setF({ ...r.data, tags: r.data.tags.join(', '), hints: r.data.hints ?? [], slots: toRows(r.data.slots, r.data.config) }); setState({ loading: false, error: null }); })
       .catch((error) => setState({ loading: false, error }));
   }, [id, edit]);
 
@@ -30,8 +37,20 @@ export default function LabForm() {
 
   const submit = async (e) => {
     e.preventDefault();
-    setBusy(true); setErrs({}); setMsg('');
+    setErrs({}); setMsg('');
+    const keys = f.slots.map((s) => s.key.trim());
+    if (keys.some((k) => !SLOT_KEY.test(k)) || new Set(keys).size !== keys.length) {
+      return setMsg('ชื่อช่องโหว่ต้องเป็นตัวพิมพ์เล็ก ตัวเลข หรือ _ (ขึ้นต้นด้วยตัวอักษร) และห้ามซ้ำกัน');
+    }
+    setBusy(true);
+    const slots = {}, config = {};
+    f.slots.forEach((s) => {
+      const vs = splitVariants(s.variants);
+      slots[s.key.trim()] = vs;
+      config[s.key.trim()] = vs.includes(s.value) ? s.value : 'secure';
+    });
     const body = {
+      hints: f.hints.map((h) => h.trim()).filter(Boolean), slots, config,
       title: f.title, description: f.description, difficulty: f.difficulty, dockerImage: f.dockerImage, flag: f.flag,
       points: Number(f.points), timeoutMin: Number(f.timeoutMin), isActive: !!f.isActive,
       tags: f.tags.split(',').map((t) => t.trim()).filter(Boolean),
@@ -74,6 +93,41 @@ export default function LabForm() {
         <F k="tags" label="แท็ก" hint="คั่นด้วยคอมมา เช่น SQLi, OWASP Top 10 (สูงสุด 12 แท็ก)"><input id="tags" className="in" value={f.tags} onChange={set('tags')} /></F>
         <F k="dockerImage" label="Docker image" hint="ผู้เล่นไม่เห็นค่านี้"><input id="dockerImage" className={`in mono${errs.dockerImage ? ' bad' : ''}`} value={f.dockerImage} onChange={set('dockerImage')} /></F>
         <F k="flag" label="Flag" hint="คำตอบที่ถูกต้อง ผู้เล่นไม่เห็นค่านี้ ส่งต้องตรงทุกตัวอักษร"><input id="flag" className={`in mono${errs.flag ? ' bad' : ''}`} value={f.flag} onChange={set('flag')} autoComplete="off" /></F>
+        <div>
+          <label className="l">คำใบ้ <span className="note" style={{ fontWeight: 400 }}>เปิดแต่ละข้อหักคะแนนผู้เล่น 10% (ไม่เกิน 5 ข้อ)</span></label>
+          <div className="stack">
+            {f.hints.map((h, i) => (
+              <div key={i} style={{ display: 'flex', gap: 8 }}>
+                <textarea className="in" rows={2} maxLength={500} aria-label={`คำใบ้ข้อ ${i + 1}`} value={h} onChange={(e) => setF({ ...f, hints: f.hints.map((x, j) => (j === i ? e.target.value : x)) })} />
+                <button type="button" className="btn gh sm" aria-label={`ลบคำใบ้ข้อ ${i + 1}`} onClick={() => setF({ ...f, hints: f.hints.filter((_, j) => j !== i) })}><Trash2 size={15} /></button>
+              </div>
+            ))}
+            {f.hints.length < 5 && <div><button type="button" className="btn gh sm" onClick={() => setF({ ...f, hints: [...f.hints, ''] })}><Plus size={15} />เพิ่มคำใบ้</button></div>}
+          </div>
+        </div>
+        <div>
+          <label className="l">ช่องโหว่ของด่าน</label>
+          <p className="note" style={{ marginBottom: 8 }}>ตั้งชื่อจุดที่ด่านเปิดช่องโหว่ได้ (เช่น search) ใส่ตัวเลือกคั่นด้วยคอมมา แล้วเลือกว่าด่านนี้ใช้แบบไหน ตัวเลือก secure (ไม่มีช่องโหว่) มีให้เสมอ ค่าที่เลือกส่งเข้าคอนเทนเนอร์เป็น LAB_CONFIG</p>
+          <div className="card" style={{ boxShadow: 'none' }}>
+            {f.slots.length === 0 && <p className="pad note">ยังไม่มีช่องโหว่ ด่านจะรันตามค่าเริ่มต้นของ image</p>}
+            {f.slots.map((s, i) => {
+              const upd = (patch) => setF({ ...f, slots: f.slots.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+              const vs = splitVariants(s.variants);
+              return (
+                <div className="slot" key={i} style={{ alignItems: 'flex-end' }}>
+                  <div style={{ flex: '1 1 130px' }}><label className="l" htmlFor={`sk${i}`}>ชื่อ</label><input id={`sk${i}`} className="in mono" value={s.key} onChange={(e) => upd({ key: e.target.value })} placeholder="search" /></div>
+                  <div style={{ flex: '2 1 180px' }}><label className="l" htmlFor={`sv${i}`}>ตัวเลือก</label><input id={`sv${i}`} className="in mono" value={s.variants} onChange={(e) => upd({ variants: e.target.value })} placeholder="sqli, xss" /></div>
+                  <div style={{ flex: '1 1 130px' }}><label className="l" htmlFor={`sc${i}`}>ใช้ในด่านนี้</label>
+                    <select id={`sc${i}`} className="in" value={vs.includes(s.value) ? s.value : 'secure'} onChange={(e) => upd({ value: e.target.value })}>{vs.map((v) => <option key={v} value={v}>{v}</option>)}</select>
+                  </div>
+                  <button type="button" className="btn gh sm" aria-label={`ลบช่องโหว่ ${s.key || i + 1}`} onClick={() => setF({ ...f, slots: f.slots.filter((_, j) => j !== i) })}><Trash2 size={15} /></button>
+                </div>
+              );
+            })}
+          </div>
+          {f.slots.length < 12 && <div style={{ marginTop: 8 }}><button type="button" className="btn gh sm" onClick={() => setF({ ...f, slots: [...f.slots, { key: '', variants: '', value: 'secure' }] })}><Plus size={15} />เพิ่มช่องโหว่</button></div>}
+          {f.slots.length > 0 && <div className="cfg" style={{ marginTop: 10 }}>LAB_CONFIG=<b>{f.slots.map((s) => `${s.key || '?'}=${splitVariants(s.variants).includes(s.value) ? s.value : 'secure'}`).join(',')}</b></div>}
+        </div>
         <div className="sw"><button type="button" className={`tg${f.isActive ? ' on' : ''}`} role="switch" aria-checked={!!f.isActive} aria-label="แสดงด่านให้ผู้เล่น" onClick={() => setF({ ...f, isActive: !f.isActive })} /><span>แสดงด่านนี้ให้ผู้เล่น</span></div>
         {msg && <div className="err" role="alert">{msg}</div>}
         <div style={{ display: 'flex', gap: 8 }}>
