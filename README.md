@@ -2,7 +2,19 @@
 
 ระบบจำลองช่องโหว่ความปลอดภัยทางไซเบอร์
 
-ตอนนี้มีเฉพาะฝั่ง backend (`server/`: Express + Prisma + PostgreSQL) ยังไม่มีฝั่ง React
+backend อยู่ใน `server/` (Express + Prisma + PostgreSQL) หน้าเว็บอยู่ใน `client/` (React + Vite)
+
+## รันทั้งระบบด้วย Docker
+
+```bash
+cp .env.example .env      # ตั้ง POSTGRES_PASSWORD, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, SEED_PASSWORD
+docker compose up -d --build
+docker compose run --rm server npx prisma db seed   # ครั้งแรกเท่านั้น สร้างบัญชี admin และข้อมูลตัวอย่าง
+```
+
+เปิด `http://localhost:8080` (เปลี่ยนพอร์ตด้วย `WEB_PORT` และแก้ `CLIENT_ORIGIN` ให้ตรงกัน) ตอนเริ่ม server จะรัน migration ที่ค้างอยู่ให้เอง nginx ในคอนเทนเนอร์ `web` ส่ง `/api` ไปที่ `server` ส่วนฐานข้อมูลเปิดแค่ที่ `127.0.0.1:5432`
+
+ถ้าเปิดผ่าน http บนเครื่องอื่นที่ไม่ใช่ localhost ให้ตั้ง `COOKIE_SECURE=false` ไม่งั้นเบราว์เซอร์จะไม่เก็บ cookie ล็อกอิน (ถ้าขึ้น production จริงควรใช้ HTTPS แล้วปล่อยค่าเริ่มต้น)
 
 ## รันในเครื่อง
 
@@ -71,6 +83,7 @@ migration ชุดเก่าสร้างไม่ครบ (ขาดต�
 | `TRUST_PROXY` | ถ้าอยู่หลัง Nginx | จำนวนชั้น proxy (เช่น `1`) ไม่งั้น rate limit จะเห็นทุกคนเป็น IP เดียว |
 | `SEED_PASSWORD` | production | รหัสผ่าน admin ตอน seed |
 | `ENABLE_DOCS` | ไม่ | `true` เพื่อเปิด `/api-docs` ใน production |
+| `COOKIE_SECURE` | ไม่ | `false` เพื่อปิด cookie แบบ secure ตอนทดลองผ่าน http (ค่าเริ่มต้น: เปิดใน production) |
 | `INSTANCE_DRIVER` | ไม่ | `dev` (ค่าเริ่มต้น ไม่สร้างคอนเทนเนอร์จริง) หรือ `docker` |
 | `INSTANCE_CONTAINER_PORT` | ไม่ | พอร์ตของแล็บในคอนเทนเนอร์ ใช้กับ `docker` (ค่าเริ่มต้น 3001) |
 
@@ -80,4 +93,5 @@ migration ชุดเก่าสร้างไม่ครบ (ขาดต�
 - หลังดึงโค้ดชุดนี้ต้องรัน `npm run db:migrate` (migration `20261201000000_features` เพิ่มคำใบ้ ช่องโหว่ต่อด่าน และ audit log)
 - ยังไม่มีระบบลืมรหัสผ่านและยืนยันอีเมล เพราะยังไม่มีบริการส่งอีเมล
 - Flag เก็บเป็นข้อความธรรมดาใน DB เพราะ admin ต้องดู/แก้ได้
-- `server/Dockerfile` เขียนไว้แล้ว แต่ยังไม่ได้ลอง build
+- Docker ชุดนี้ (`docker-compose.yml`, `server/Dockerfile`, `client/Dockerfile`) ตรวจแค่ว่า `docker compose config` ผ่าน ยังไม่เคย build หรือรันจริง
+- `INSTANCE_DRIVER=docker` ต้องให้ server เรียก docker ได้ ซึ่งภายในคอนเทนเนอร์ต้องมี docker CLI และเมานต์ docker.sock (สิทธิ์เทียบเท่า root บนเครื่อง) ยังไม่ได้ตั้งค่าให้ จึงใช้แบบนั้นได้เฉพาะตอนรัน server นอก Docker
