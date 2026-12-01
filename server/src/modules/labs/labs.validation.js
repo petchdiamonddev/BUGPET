@@ -22,6 +22,10 @@ const dockerImageSchema = z
     'Docker Image ต้องเป็นรูปแบบที่ถูกต้อง เช่น bkimminich/juice-shop:latest'
   );
 
+const hintsSchema = z
+  .array(z.string().trim().min(1, 'คำใบ้ต้องไม่ว่าง').max(500, 'คำใบ้ยาวเกินไป (ไม่เกิน 500 ตัวอักษร)'))
+  .max(5, 'ใส่คำใบ้ได้ไม่เกิน 5 ข้อ');
+
 export const labBodySchema = z.object({
   title: z.string().trim().min(3, 'ชื่อ Lab ต้องมีความยาวอย่างน้อย 3 ตัวอักษร').max(120, 'ชื่อ Lab ยาวเกินไป'),
   description: z.string().trim().min(5, 'คำอธิบาย Lab ต้องมีความยาวอย่างน้อย 5 ตัวอักษร').max(5000),
@@ -31,6 +35,9 @@ export const labBodySchema = z.object({
   points: z.number().int().min(10, 'คะแนนขั้นต่ำ 10').max(5000, 'คะแนนสูงสุด 5000').default(100),
   timeoutMin: z.number().int().min(5, 'เวลาขั้นต่ำ 5 นาที').max(360, 'เวลาสูงสุด 360 นาที').default(60),
   tags: tagSchema,
+  hints: hintsSchema.default([]),
+  slots: z.record(z.string(), z.array(z.string())).default({}),
+  config: z.record(z.string(), z.string()).default({}),
   isActive: z.boolean().default(true),
 });
 

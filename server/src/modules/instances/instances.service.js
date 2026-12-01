@@ -1,0 +1,142 @@
+import crypto from 'node:crypto';
+import { prisma } from '../../config/prisma.js';
+import { logger } from '../../config/logger.js';
+import { notFound, conflict, badRequest } from '../../utils/errors.js';
+import { instanceUrl } from '../../utils/format.js';
+import { getLauncher, randomId } from './launcher.js';
+import { resolveConfig, toLabConfig } from './slots.js';
+import { ACTIVE_STATUSES, remainingMs, isExpired, extendedExpiry, newSubdomain } from './instances.rules.js';
+
+const serialize = (i, now = Date.now()) => ({
+  id: i.id,
+  labId: i.labId,
+  labTitle: i.lab?.title,
+  status: i.status,
+  url: i.status === 'RUNNING' ? instanceUrl(i.subdomain) : null,
+  startedAt: i.startedAt,
+  expiresAt: i.expiresAt,
+  remainingSec: Math.floor(remainingMs(i, now) / 1000),
+  error: i.error ?? null,
+});
+
+const include = { lab: { select: { title: true, timeoutMin: true } } };
+
+class InstancesService {
+  async stopInstance(instance, reason) {
+    try {
+      await getLauncher().stop(instance);
+    } catch (err) {
+      logger.error({ msg: 'Stop container failed', id: instance.id, error: err.message });
+    }
+    await prisma.labInstance.update({
+      where: { id: instance.id },
+      data: { status: 'STOPPED', stoppedAt: new Date(), stopReason: reason },
+    });
+  }
+
+  // อินสแตนซ์ที่ยังใช้งานของผู้ใช้ ถ้าหมดเวลาแล้วปิดให้ก่อนแล้วถือว่าไม่มี
+  async findActive(userId) {
+    const instance = await prisma.labInstance.findFirst({
+      where: { userId, status: { in: ACTIVE_STATUSES } },
+      include,
+      orderBy: { startedAt: 'desc' },
+    });
+    if (instance && isExpired(instance)) {
+      await this.stopInstance(instance, 'EXPIRED');
+      return null;
+    }
+    return instance;
+  }
+
+  async getMine(user) {
+    const instance = await this.findActive(user.id);
+    return instance ? serialize(instance) : null;
+  }
+
+  async start(user, labId) {
+    const lab = await prisma.lab.findUnique({ where: { id: labId } });
+    if (!lab || !lab.isActive) throw notFound('ไม่พบโจทย์แล็บนี้ หรือโจทย์ถูกปิดใช้งานอยู่');
+    if (!lab.dockerImage) throw badRequest('ด่านนี้ยังไม่ได้ตั้งค่า Docker Image', 'LAB_NOT_RUNNABLE');
+
+    const current = await this.findActive(user.id);
+    if (current) {
+      if (current.labId === labId) return serialize(current);
+      throw conflict('คุณมีอีกด่านที่กำลังรันอยู่ หยุดด่านนั้นก่อนจึงจะเริ่มด่านใหม่ได้', 'OTHER_INSTANCE_RUNNING', {
+        instance: serialize(current),
+      });
+    }
+
+    const config = resolveConfig(lab.slots, lab.config);
+    const subdomain = newSubdomain(randomId());
+    const created = await prisma.labInstance.create({
+      data: {
+        userId: user.id,
+        labId,
+        subdomain,
+        expiresAt: new Date(Date.now() + lab.timeoutMin * 60_000),
+      },
+      include,
+    });
+
+    try {
+      const { containerId } = await getLauncher().start({
+        subdomain,
+        image: lab.dockerImage,
+        env: {
+          LAB_FLAG: lab.flag,
+          LAB_CONFIG: toLabConfig(config),
+          JWT_KEY: crypto.randomBytes(32).toString('hex'),
+        },
+      });
+      const running = await prisma.labInstance.update({
+        where: { id: created.id },
+        data: { status: 'RUNNING', containerId },
+        include,
+      });
+      logger.info({ msg: 'Instance started', userId: user.id, labId, id: created.id });
+      return serialize(running);
+    } catch (err) {
+      await prisma.labInstance.update({
+        where: { id: created.id },
+        data: { status: 'ERROR', stoppedAt: new Date(), error: String(err.message).slice(0, 300) },
+      });
+      throw err;
+    }
+  }
+
+  async stop(user) {
+    const instance = await this.findActive(user.id);
+    if (!instance) throw notFound('ไม่มีด่านที่กำลังรันอยู่', 'NO_INSTANCE');
+    await this.stopInstance(instance, 'USER');
+    return { id: instance.id };
+  }
+
+  async extend(user) {
+    const instance = await this.findActive(user.id);
+    if (!instance) throw notFound('ไม่มีด่านที่กำลังรันอยู่', 'NO_INSTANCE');
+    const expiresAt = extendedExpiry(instance, instance.lab.timeoutMin);
+    if (expiresAt.getTime() <= instance.expiresAt.getTime()) {
+      throw conflict('ต่อเวลาได้ถึงขีดจำกัดแล้ว', 'EXTEND_LIMIT');
+    }
+    const updated = await prisma.labInstance.update({ where: { id: instance.id }, data: { expiresAt }, include });
+    return serialize(updated);
+  }
+
+  // เรียกเป็นรอบ ๆ จาก server.js: ปิดอินสแตนซ์ที่หมดเวลา และที่คอนเทนเนอร์ตายไปแล้ว
+  async reap() {
+    const active = await prisma.labInstance.findMany({ where: { status: { in: ACTIVE_STATUSES } } });
+    let stopped = 0;
+    for (const instance of active) {
+      if (isExpired(instance)) {
+        await this.stopInstance(instance, 'EXPIRED');
+        stopped++;
+      } else if (instance.status === 'RUNNING' && !(await getLauncher().isAlive(instance))) {
+        await this.stopInstance(instance, 'CRASHED');
+        stopped++;
+      }
+    }
+    return stopped;
+  }
+}
+
+export const instancesService = new InstancesService();

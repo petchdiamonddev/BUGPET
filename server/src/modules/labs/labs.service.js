@@ -3,6 +3,7 @@ import { logger } from '../../config/logger.js';
 import { notFound, conflict } from '../../utils/errors.js';
 import { serializeLab } from '../../utils/format.js';
 import { recalcUserPoints } from '../../utils/points.js';
+import { resolveConfig } from '../instances/slots.js';
 
 const solverIdsOf = async (labId) => {
   const solves = await prisma.solve.findMany({ where: { labId }, select: { userId: true } });
@@ -148,6 +149,7 @@ class LabsService {
       throw conflict('ชื่อโจทย์แล็บนี้มีอยู่ในระบบแล้ว');
     }
 
+    resolveConfig(data.slots, data.config);
     const lab = await prisma.lab.create({ data });
     logger.info({ msg: 'Lab created', labId: lab.id, title: lab.title });
     return serializeLab(lab, { isAdmin: true, includeFlag: true });
@@ -164,6 +166,9 @@ class LabsService {
       if (existing) throw conflict('ชื่อโจทย์แล็บนี้มีอยู่ในระบบแล้ว');
     }
 
+    if (data.slots !== undefined || data.config !== undefined) {
+      resolveConfig(data.slots ?? lab.slots, data.config ?? lab.config);
+    }
     const updated = await prisma.lab.update({ where: { id }, data });
 
     // แก้คะแนนด่าน ต้องปรับคะแนนของคนที่แก้ด่านนี้ไปแล้วด้วย

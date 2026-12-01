@@ -10,13 +10,14 @@ import {
 import { evaluateRefresh, MAX_SESSIONS_PER_USER } from './session.rules.js';
 import { checkPassword } from '../../utils/password.js';
 import { AppError } from '../../utils/errors.js';
+import { levelFromPoints } from '../../utils/level.js';
 
 const USERNAME_REGEX = /^[a-zA-Z0-9_.-]{3,24}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const safeUser = (user) => {
   const { password, ...safe } = user;
-  return safe;
+  return { ...safe, level: levelFromPoints(user.points) };
 };
 
 // เข้ารหัส Refresh Token แบบ SHA-256 ก่อนเก็บลงฐานข้อมูล เพื่อป้องกัน Token รั่วไหลหาก DB ถูกโจมตี
@@ -259,15 +260,96 @@ class AuthService {
     return safeUser(user);
   }
 
-  async updateProfile(userId, { bio }) {
+  async updateProfile(userId, { bio, username }) {
     const cleanBio = bio !== undefined ? (bio ? String(bio).slice(0, 280) : null) : undefined;
+
+    let cleanUsername;
+    if (username !== undefined) {
+      cleanUsername = String(username).trim();
+      if (!USERNAME_REGEX.test(cleanUsername)) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'ชื่อผู้ใช้ต้องเป็นตัวอักษรภาษาอังกฤษ ตัวเลข หรือ _ . - และมีความยาว 3-24 ตัวอักษร');
+      }
+      const taken = await prisma.user.findFirst({
+        where: { id: { not: userId }, username: { equals: cleanUsername, mode: 'insensitive' } },
+        select: { id: true },
+      });
+      if (taken) throw new AppError(409, 'USERNAME_TAKEN', 'ชื่อผู้ใช้นี้ถูกใช้งานไปแล้ว');
+    }
+
     const user = await prisma.user.update({
       where: { id: userId },
       data: {
         ...(cleanBio !== undefined ? { bio: cleanBio } : {}),
+        ...(cleanUsername !== undefined ? { username: cleanUsername } : {}),
       },
     });
     return safeUser(user);
+  }
+
+  // เปลี่ยนอีเมลต้องยืนยันรหัสผ่าน (ยังไม่มีการส่งอีเมลยืนยัน เพราะระบบยังไม่มีบริการส่งเมล)
+  async changeEmail(userId, { email, currentPassword }) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!EMAIL_REGEX.test(cleanEmail)) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'รูปแบบอีเมลไม่ถูกต้อง');
+    }
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new AppError(404, 'USER_NOT_FOUND', 'ไม่พบข้อมูลผู้ใช้');
+    if (!(await bcrypt.compare(String(currentPassword || ''), user.password))) {
+      throw new AppError(400, 'WRONG_PASSWORD', 'รหัสผ่านปัจจุบันไม่ถูกต้อง');
+    }
+    const taken = await prisma.user.findFirst({
+      where: { id: { not: userId }, email: cleanEmail },
+      select: { id: true },
+    });
+    if (taken) throw new AppError(409, 'EMAIL_TAKEN', 'อีเมลนี้ถูกใช้งานไปแล้ว');
+
+    const updated = await prisma.user.update({ where: { id: userId }, data: { email: cleanEmail } });
+    return safeUser(updated);
+  }
+
+  // รายการอุปกรณ์ที่ล็อกอินอยู่ ระบุเครื่องนี้จาก sid ใน refresh cookie
+  async listSessions(userId, refreshToken) {
+    let currentId = null;
+    if (refreshToken) {
+      try {
+        const payload = jwt.verify(refreshToken, REFRESH_SECRET);
+        if (payload.id === userId) currentId = payload.sid;
+      } catch {
+        // ไม่รู้ว่าเครื่องไหนคือเครื่องนี้
+      }
+    }
+    const sessions = await prisma.refreshSession.findMany({
+      where: { userId, expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, createdAt: true, rotatedAt: true, userAgent: true },
+    });
+    return sessions.map((s) => ({
+      id: s.id,
+      userAgent: s.userAgent,
+      createdAt: s.createdAt,
+      lastActiveAt: s.rotatedAt ?? s.createdAt,
+      current: s.id === currentId,
+    }));
+  }
+
+  async revokeSession(userId, sessionId) {
+    const { count } = await prisma.refreshSession.deleteMany({ where: { id: sessionId, userId } });
+    if (count === 0) throw new AppError(404, 'NOT_FOUND', 'ไม่พบเซสชันนี้');
+    return true;
+  }
+
+  // ลบบัญชีตัวเอง ต้องยืนยันด้วยรหัสผ่าน solves/badges/sessions/instances ลบตาม cascade
+  async deleteAccount(userId, { password }) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new AppError(404, 'USER_NOT_FOUND', 'ไม่พบข้อมูลผู้ใช้');
+    if (user.role === 'ADMIN') {
+      throw new AppError(400, 'ADMIN_PROTECTED', 'บัญชี ADMIN ต้องลดสิทธิ์เป็น USER ก่อนจึงจะลบได้');
+    }
+    if (!(await bcrypt.compare(String(password || ''), user.password))) {
+      throw new AppError(400, 'WRONG_PASSWORD', 'รหัสผ่านไม่ถูกต้อง');
+    }
+    await prisma.user.delete({ where: { id: userId } });
+    return true;
   }
 
   async changePassword(userId, { currentPassword, newPassword }) {

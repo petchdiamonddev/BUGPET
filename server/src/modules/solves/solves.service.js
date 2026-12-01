@@ -3,6 +3,7 @@ import { prisma } from '../../config/prisma.js';
 import { badgesService } from '../badges/badges.service.js';
 import { logger } from '../../config/logger.js';
 import { badRequest, notFound } from '../../utils/errors.js';
+import { solvePoints, penaltyPercent } from '../../utils/hints.js';
 
 class SolvesService {
   /**
@@ -40,18 +41,22 @@ class SolvesService {
       };
     }
 
+    // คำใบ้ที่เปิดไปแล้วหักคะแนนด่านข้อละ 10%
+    const hintsUsed = await prisma.hintUnlock.count({ where: { userId: user.id, labId } });
+    const earned = solvePoints(lab.points, hintsUsed);
+
     // บันทึกผลการแก้โจทย์และเพิ่มคะแนนแบบ Atomic Transaction
     let solveRecord;
     let updatedUser;
     try {
       [solveRecord, updatedUser] = await prisma.$transaction([
         prisma.solve.create({
-          data: { userId: user.id, labId },
+          data: { userId: user.id, labId, hintsUsed },
           select: { solvedAt: true },
         }),
         prisma.user.update({
           where: { id: user.id },
-          data: { points: { increment: lab.points } },
+          data: { points: { increment: earned } },
           select: { id: true, username: true, points: true },
         }),
       ]);
@@ -63,7 +68,7 @@ class SolvesService {
       throw err;
     }
 
-    logger.info({ msg: 'Lab solved', userId: user.id, labId, pointsAwarded: lab.points });
+    logger.info({ msg: 'Lab solved', userId: user.id, labId, pointsAwarded: earned, hintsUsed });
 
     // ตรวจสอบและมอบเหรียญรางวัล (Badges)
     const newBadges = await badgesService.checkAndAwardBadges(user.id);
@@ -81,7 +86,10 @@ class SolvesService {
       isCorrect: true,
       code: 'SOLVED',
       message: 'ยินดีด้วย! คุณพิชิตโจทย์แล็บนี้สำเร็จ',
-      earnedPoints: lab.points,
+      earnedPoints: earned,
+      labPoints: lab.points,
+      hintsUsed,
+      penaltyPercent: penaltyPercent(hintsUsed),
       bonusPoints,
       totalPoints: freshUser?.points ?? updatedUser.points,
       solvedAt: solveRecord.solvedAt,
@@ -97,6 +105,7 @@ class SolvesService {
       where: { userId },
       select: {
         solvedAt: true,
+        hintsUsed: true,
         lab: { select: { id: true, title: true, difficulty: true, points: true, tags: true } },
       },
       orderBy: { solvedAt: 'desc' },
@@ -106,7 +115,7 @@ class SolvesService {
       labId: s.lab.id,
       title: s.lab.title,
       difficulty: s.lab.difficulty,
-      points: s.lab.points,
+      points: solvePoints(s.lab.points, s.hintsUsed),
       tags: s.lab.tags,
       solvedAt: s.solvedAt,
     }));

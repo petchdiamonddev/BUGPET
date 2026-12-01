@@ -30,6 +30,10 @@ export const serializeLab = (lab, { userId = null, isAdmin = false, includeFlag 
     isSolved,
     solvedAt,
     flag: isAdmin && includeFlag ? lab.flag : undefined,
+    hintsCount: (lab.hints ?? []).length,
+    hints: isAdmin ? lab.hints ?? [] : undefined,
+    slots: isAdmin ? lab.slots ?? {} : undefined,
+    config: isAdmin ? lab.config ?? {} : undefined,
   };
 };
 
