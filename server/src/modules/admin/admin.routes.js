@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import adminController from './admin.controller.js';
 import labsController from '../labs/labs.controller.js';
+import { prisma } from '../../config/prisma.js';
+import { getSystemStatus } from './system.service.js';
 import { authenticate } from '../../middlewares/auth.middleware.js';
 import { authorize } from '../../middlewares/role.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
@@ -20,6 +22,30 @@ router.use(authenticate, authorize(['ADMIN']));
 
 // Overview & Statistics
 router.get('/stats', (req, res) => adminController.getDashboardStats(req, res));
+
+// System & Audit
+router.get('/system', async (req, res) => {
+  res.json({ success: true, data: await getSystemStatus() });
+});
+router.get(
+  '/audit',
+  validate({
+    query: z.object({
+      action: optionalText(60, 'การกระทำ'),
+      page: optionalInt(1, 100000, 1, 'หน้า'),
+      limit: optionalInt(1, 100, 30, 'จำนวนต่อหน้า'),
+    }),
+  }),
+  async (req, res) => {
+    const { action, page = 1, limit = 30 } = req.validQuery;
+    const where = action ? { action: { startsWith: action } } : {};
+    const [total, items] = await Promise.all([
+      prisma.auditLog.count({ where }),
+      prisma.auditLog.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * limit, take: limit }),
+    ]);
+    res.json({ success: true, data: items, meta: { total, page, pages: Math.max(1, Math.ceil(total / limit)) } });
+  }
+);
 
 // User Management
 const userQuerySchema = {

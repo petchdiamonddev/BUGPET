@@ -39,6 +39,7 @@ model User {
   updatedAt    DateTime      @updatedAt
 
   labInstances LabInstance[]
+  hintUnlocks  HintUnlock[]
   solves       Solve[]
   badges       UserBadge[]
   sessions     RefreshSession[]
@@ -74,10 +75,16 @@ model Lab {
   timeoutMin  Int           @default(60)
   isActive    Boolean       @default(true)
   tags        String[]      @default([])
+  hints       String[]      @default([])
+  // slots = ช่องโหว่ที่ด่านนี้เลือกได้ เช่น {"search":["secure","sqli"]}
+  // config = ค่าที่แอดมินเลือก เช่น {"search":"sqli"} ส่งเข้าคอนเทนเนอร์เป็น LAB_CONFIG
+  slots       Json          @default("{}")
+  config      Json          @default("{}")
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
   instances   LabInstance[]
+  hintUnlocks HintUnlock[]
   solves      Solve[]
 }
 
@@ -106,6 +113,8 @@ model Solve {
   userId   Int
   labId    Int
   solvedAt DateTime @default(now())
+  // จำนวนคำใบ้ที่เปิดก่อนแก้ได้ ใช้คิดคะแนนที่หักแล้ว
+  hintsUsed Int     @default(0)
 
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   lab      Lab      @relation(fields: [labId], references: [id], onDelete: Cascade)
@@ -135,4 +144,30 @@ model UserBadge {
   badge    Badge    @relation(fields: [badgeId], references: [id], onDelete: Cascade)
 
   @@id([userId, badgeId])
+}
+
+model HintUnlock {
+  userId     Int
+  labId      Int
+  hintIndex  Int
+  unlockedAt DateTime @default(now())
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lab        Lab      @relation(fields: [labId], references: [id], onDelete: Cascade)
+
+  @@id([userId, labId, hintIndex])
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  actorId    Int?
+  actorName  String
+  action     String
+  targetType String?
+  targetId   String?
+  detail     Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt(sort: Desc)])
+  @@index([action])
 }

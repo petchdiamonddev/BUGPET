@@ -1,5 +1,7 @@
 import { prisma } from '../../config/prisma.js';
 import { notFound } from '../../utils/errors.js';
+import { solvePoints } from '../../utils/hints.js';
+import { levelFromPoints } from '../../utils/level.js';
 
 const badgeSelect = {
   id: true,
@@ -19,6 +21,7 @@ class LeaderboardService {
         where: { solvedAt: { gte: since }, user: { isBanned: false } },
         select: {
           solvedAt: true,
+          hintsUsed: true,
           lab: { select: { points: true } },
           user: {
             select: {
@@ -39,7 +42,7 @@ class LeaderboardService {
           weeklySolves: 0,
           lastSolveAt: null,
         };
-        entry.weeklyPoints += solve.lab.points;
+        entry.weeklyPoints += solvePoints(solve.lab.points, solve.hintsUsed);
         entry.weeklySolves += 1;
         if (!entry.lastSolveAt || solve.solvedAt > entry.lastSolveAt) entry.lastSolveAt = solve.solvedAt;
         byUser.set(solve.user.id, entry);
@@ -125,6 +128,7 @@ class LeaderboardService {
         solves: {
           select: {
             solvedAt: true,
+            hintsUsed: true,
             lab: { select: { id: true, title: true, difficulty: true, points: true, tags: true } },
           },
           orderBy: { solvedAt: 'desc' },
@@ -147,6 +151,7 @@ class LeaderboardService {
       id: user.id,
       username: user.username,
       points: user.points,
+      level: levelFromPoints(user.points),
       bio: user.bio,
       createdAt: user.createdAt,
       lastLoginAt: user.lastLoginAt,
@@ -161,7 +166,7 @@ class LeaderboardService {
         labId: s.lab.id,
         title: s.lab.title,
         difficulty: s.lab.difficulty,
-        points: s.lab.points,
+        points: solvePoints(s.lab.points, s.hintsUsed),
         solvedAt: s.solvedAt,
       })),
     };

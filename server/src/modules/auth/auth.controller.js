@@ -106,6 +106,27 @@ class AuthController {
     });
   }
 
+  async changeEmail(req, res) {
+    const data = await authService.changeEmail(req.user.id, req.body);
+    return res.status(200).json({ success: true, message: 'เปลี่ยนอีเมลเรียบร้อยแล้ว', data });
+  }
+
+  async listSessions(req, res) {
+    const data = await authService.listSessions(req.user.id, req.cookies?.[REFRESH_COOKIE_NAME]);
+    return res.status(200).json({ success: true, data });
+  }
+
+  async revokeSession(req, res) {
+    await authService.revokeSession(req.user.id, req.params.id);
+    return res.status(200).json({ success: true, message: 'ออกจากระบบอุปกรณ์นั้นแล้ว' });
+  }
+
+  async deleteAccount(req, res) {
+    await authService.deleteAccount(req.user.id, req.body);
+    clearRefreshCookie(res);
+    return res.status(200).json({ success: true, message: 'ลบบัญชีเรียบร้อยแล้ว' });
+  }
+
   async changePassword(req, res) {
     const result = await authService.changePassword(req.user.id, req.body);
     return res.status(200).json({ success: true, message: result.message });

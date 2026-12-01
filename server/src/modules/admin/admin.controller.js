@@ -5,6 +5,7 @@ import { logger } from '../../config/logger.js';
 import { notFound, badRequest } from '../../utils/errors.js';
 import { checkPassword } from '../../utils/password.js';
 import { recalcUserPoints } from '../../utils/points.js';
+import { audit } from '../audit/audit.service.js';
 
 const ADMIN_PROTECTED_MESSAGE = 'บัญชี ADMIN ต้องลดสิทธิ์เป็น USER ก่อนจึงจะทำรายการนี้ได้';
 
@@ -120,6 +121,9 @@ class AdminController {
       await prisma.refreshSession.deleteMany({ where: { userId: id } });
     }
 
+    await audit(req.user, isBanned === true ? 'user.ban' : isBanned === false ? 'user.unban' : 'user.update', {
+      targetType: 'user', targetId: id, detail: { username: updatedUser.username, role, isBanned },
+    });
     logger.info({
       msg: 'Admin updated user',
       adminId: req.user.id,
@@ -193,6 +197,7 @@ class AdminController {
     // solves, badges, instances, sessions ถูกลบตามด้วย onDelete: Cascade
     await prisma.user.delete({ where: { id } });
 
+    await audit(req.user, 'user.delete', { targetType: 'user', targetId: id, detail: { username: target.username } });
     logger.info({ msg: 'Admin deleted user', adminId: req.user.id, targetId: id, username: target.username });
     res.status(200).json({ success: true, message: 'ลบผู้ใช้งานเรียบร้อยแล้ว', data: { id } });
   }
@@ -219,6 +224,7 @@ class AdminController {
     // บังคับให้ล็อกอินใหม่ทุกอุปกรณ์
     await prisma.refreshSession.deleteMany({ where: { userId: id } });
 
+    await audit(req.user, 'user.reset_password', { targetType: 'user', targetId: id });
     logger.info({ msg: 'Admin reset user password', adminId: req.user.id, targetId: id });
     res.status(200).json({ success: true, message: 'รีเซ็ตรหัสผ่านเรียบร้อยแล้ว ผู้ใช้ต้องล็อกอินใหม่' });
   }
@@ -238,6 +244,7 @@ class AdminController {
 
     await recalcUserPoints([id]);
 
+    await audit(req.user, 'user.clear_solves', { targetType: 'user', targetId: id, detail: { labId, deleted: count } });
     logger.info({ msg: 'Admin cleared user solves', adminId: req.user.id, targetId: id, labId, deleted: count });
     res.status(200).json({
       success: true,
@@ -278,6 +285,7 @@ class AdminController {
 
   async resetLab(req, res) {
     const result = await labsService.resetLabSolves(Number(req.params.id));
+    await audit(req.user, 'lab.reset', { targetType: 'lab', targetId: req.params.id, detail: { affectedUsers: result.affectedUsers } });
     res.status(200).json({ success: true, message: result.message, data: result });
   }
 }

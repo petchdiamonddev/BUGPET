@@ -4,6 +4,7 @@ import Home from './pages/Home.jsx';
 import Labs from './pages/Labs.jsx';
 import LabDetail from './pages/LabDetail.jsx';
 import Leaderboard from './pages/Leaderboard.jsx';
+import Player from './pages/Player.jsx';
 import Badges from './pages/Badges.jsx';
 import Profile from './pages/Profile.jsx';
 import AuthPage from './pages/Auth.jsx';
@@ -11,6 +12,8 @@ import AdminLayout from './pages/admin/AdminLayout.jsx';
 import Overview from './pages/admin/Overview.jsx';
 import AdminLabs from './pages/admin/AdminLabs.jsx';
 import LabForm from './pages/admin/LabForm.jsx';
+import Audit from './pages/admin/Audit.jsx';
+import System from './pages/admin/System.jsx';
 import AdminUsers from './pages/admin/AdminUsers.jsx';
 
 export default function App() {
@@ -21,6 +24,7 @@ export default function App() {
         <Route path="labs" element={<Labs />} />
         <Route path="labs/:id" element={<LabDetail />} />
         <Route path="leaderboard" element={<Leaderboard />} />
+        <Route path="players/:id" element={<Player />} />
         <Route path="badges" element={<Badges />} />
         <Route path="login" element={<AuthPage />} />
         <Route path="register" element={<AuthPage register />} />
@@ -31,6 +35,8 @@ export default function App() {
           <Route path="labs/new" element={<LabForm />} />
           <Route path="labs/:id" element={<LabForm />} />
           <Route path="users" element={<AdminUsers />} />
+          <Route path="audit" element={<Audit />} />
+          <Route path="system" element={<System />} />
         </Route>
         <Route path="*" element={<div className="card pad" style={{ textAlign: 'center', padding: 40 }}><b>ไม่พบหน้านี้</b></div>} />
       </Route>

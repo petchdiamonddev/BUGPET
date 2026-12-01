@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Trophy, Award } from 'lucide-react';
+import { ChevronRight, Trophy, Award } from 'lucide-react';
 import { useAuth } from '../auth.jsx';
 import { useFetch } from '../hooks.js';
 import { LabCard, LeaderRow, Loading, ErrorBox, Avatar, BadgeIcon, tierClass } from '../components/ui.jsx';
@@ -24,7 +24,7 @@ function Rail({ meId }) {
               <span className="ic">{a.type === 'BADGE' ? <Award size={14} /> : <Trophy size={14} />}</span>
               <div>
                 <p><b>{a.user.username}</b> {a.type === 'BADGE' ? <>ได้เหรียญ <b>{a.data.name}</b></> : <>ผ่านด่าน <b>{a.data.title}</b></>}</p>
-                <small>{ago(a.timestamp)}{a.type === 'SOLVE' ? ` · +${a.data.points}` : ''}</small>
+                <small>{ago(a.timestamp)}{a.type === 'SOLVE' ? `, ได้ +${a.data.points} คะแนน` : ''}</small>
               </div>
             </div>
           )) : <p className="note" style={{ padding: '14px 0' }}>{act.loading ? 'กำลังโหลด…' : 'ยังไม่มีกิจกรรม'}</p>}
@@ -67,7 +67,7 @@ function Dashboard({ user }) {
       </section>
       <div className="cols">
         <div>
-          <div className="sh"><h2>ด่านที่ยังไม่ผ่าน</h2><Link to="/labs">ทั้งหมด <ArrowRight size={14} /></Link></div>
+          <div className="sh"><h2>ด่านที่ยังไม่ผ่าน</h2><Link to="/labs">ดูทั้งหมด</Link></div>
           {labs.loading ? <Loading /> : labs.error ? <ErrorBox error={labs.error} retry={labs.reload} /> : todo.length ? (
             <div className="grid">{todo.slice(0, 4).map((l) => <LabCard key={l.id} lab={l} />)}</div>
           ) : <div className="card pad note">ไม่มีด่านค้างอยู่</div>}
@@ -93,19 +93,24 @@ function Landing() {
     <div className="land">
       <section className="card hero">
         <div>
-          <span className="chip pr">ห้องแล็บฝึกเจาะเว็บ</span>
-          <h1 style={{ marginTop: 12 }}>ฝึกเจาะเว็บจริง ในห้องแล็บที่ปลอดภัย</h1>
+          <h1>ฝึกเจาะเว็บจริง ในห้องแล็บที่ปลอดภัย</h1>
           <p className="l">เลือกด่าน หาช่องโหว่ ส่ง flag แล้วเก็บคะแนนขึ้นตารางอันดับ ทุกด่านมีโจทย์และเป้าหมายชัดเจน เริ่มจากระดับง่ายได้เลย</p>
           <div style={{ display: 'flex', gap: 8, marginTop: 18, flexWrap: 'wrap' }}>
             <Link className="btn pr" to="/register">เริ่มเล่นฟรี</Link>
             <Link className="btn gh" to="/labs">ดูด่านทั้งหมด</Link>
           </div>
+          {stats.data && <p className="note" style={{ marginTop: 14 }}>เปิดให้เล่น {fmt(stats.data.totalLabs)} ด่าน มีผู้เล่น {fmt(stats.data.totalUsers)} คน</p>}
         </div>
-        <div className="card pad stack">
-          <b>ตอนนี้ในระบบ</b>
-          <div className="kv"><span>ด่านที่เปิด</span><b className="mono">{stats.data ? fmt(stats.data.totalLabs) : '–'}</b></div>
-          <div className="kv"><span>ผู้เล่น</span><b className="mono">{stats.data ? fmt(stats.data.totalUsers) : '–'}</b></div>
-          <div className="kv"><span>ครั้งที่ผ่านด่าน</span><b className="mono">{stats.data ? fmt(stats.data.totalSolves) : '–'}</b></div>
+        <div className="cont" aria-label="ตัวอย่างช่องโหว่ SQL Injection">
+          <b>ช่องโหว่ทำงานอย่างไร (ตัวอย่าง SQL Injection)</b>
+          <div className="flow">
+            <div className="s"><b>คุณส่ง</b>ข้อความในช่องค้นหา</div>
+            <span className="ar"><ChevronRight size={16} /></span>
+            <div className="s x"><b>เซิร์ฟเวอร์</b>ต่อเป็นคำสั่ง SQL โดยไม่กรอง</div>
+            <span className="ar"><ChevronRight size={16} /></span>
+            <div className="s"><b>ฐานข้อมูล</b>รันคำสั่งที่คุณแทรก</div>
+          </div>
+          <p className="note">ทุกด่านมีคำอธิบายแบบนี้ ให้เข้าใจว่าช่องโหว่เกิดจากโค้ดตรงไหน ก่อนลงมือเจาะ</p>
         </div>
       </section>
       <section className="three">
@@ -114,7 +119,7 @@ function Landing() {
         ))}
       </section>
       <section>
-        <div className="sh"><h2>ตัวอย่างด่าน</h2><Link to="/labs">ทั้งหมด <ArrowRight size={14} /></Link></div>
+        <div className="sh"><h2>ตัวอย่างด่าน</h2><Link to="/labs">ดูทั้งหมด</Link></div>
         {labs.loading ? <Loading /> : labs.error ? <ErrorBox error={labs.error} retry={labs.reload} /> : <div className="grid">{labs.data.slice(0, 3).map((l) => <LabCard key={l.id} lab={l} />)}</div>}
       </section>
     </div>

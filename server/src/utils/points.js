@@ -1,4 +1,5 @@
 import { prisma } from '../config/prisma.js';
+import { solvePoints } from './hints.js';
 
 const sum = (rows, pick) => rows.reduce((total, row) => total + (pick(row) ?? 0), 0);
 
@@ -13,7 +14,7 @@ export const recalcUserPoints = async (userIds, db = prisma) => {
     const [solves, badges] = await Promise.all([
       db.solve.findMany({
         where: { userId },
-        select: { lab: { select: { points: true } } },
+        select: { hintsUsed: true, lab: { select: { points: true } } },
       }),
       db.userBadge.findMany({
         where: { userId },
@@ -21,7 +22,7 @@ export const recalcUserPoints = async (userIds, db = prisma) => {
       }),
     ]);
 
-    const total = sum(solves, (s) => s.lab?.points) + sum(badges, (b) => b.badge?.points);
+    const total = sum(solves, (s) => (s.lab ? solvePoints(s.lab.points, s.hintsUsed ?? 0) : 0)) + sum(badges, (b) => b.badge?.points);
     await db.user.updateMany({ where: { id: userId }, data: { points: total } });
   }
 

@@ -56,7 +56,7 @@ export default function AdminLabs() {
               <tbody>
                 {data.length ? data.map((l) => (
                   <tr key={l.id}>
-                    <td><b>{l.title}</b><div className="note">{l.tags.join(' · ')}</div></td>
+                    <td><b>{l.title}</b><div className="note">{l.tags.join(', ')}</div></td>
                     <td><DiffChip d={l.difficulty} /></td>
                     <td className="mono">{l.points}</td>
                     <td><span className="tag">{l.dockerImage}</span></td>
