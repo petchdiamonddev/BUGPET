@@ -13,7 +13,10 @@ const fakePrisma = {
   lab: { findUnique: async () => lab },
   hintUnlock: { findMany: async () => [], upsert: async () => {}, count: async () => 0 },
   solve: { findUnique: async () => null },
-  labInstance: { findFirst: async () => null, groupBy: async () => [{ status: 'RUNNING', _count: { _all: 2 } }] },
+  labInstance: {
+    create: async ({ data }) => ({ id: 'i1', status: 'STARTING', startedAt: new Date(), error: null, lab: { title: 'A' }, ...data }),
+    update: async ({ data }) => ({ id: 'i1', labId: 1, subdomain: 'lab-x', startedAt: new Date(), expiresAt: new Date(Date.now() + 3600e3), error: null, lab: { title: 'A' }, ...data }),
+    findFirst: async () => null, groupBy: async () => [{ status: 'RUNNING', _count: { _all: 2 } }] },
   refreshSession: { findMany: async () => [{ id: 's1', userAgent: 'ua', createdAt: new Date(), rotatedAt: null }] },
   auditLog: { count: async () => 1, findMany: async () => [{ id: 1, action: 'lab.create' }], create: async ({ data }) => logs.push(data) },
   $queryRaw: async () => 1,
@@ -57,6 +60,14 @@ test('instances/me เป็น null เมื่อไม่มีด่าน 
   const d = await call('/api/instances/me', { user: users[1], method: 'DELETE' });
   assert.equal(d.status, 404);
   assert.equal(d.json.code, 'NO_INSTANCE');
+});
+
+test('POST /instances/start/:labId เริ่มด่านได้ และ id ผิดได้ 400', async () => {
+  const r = await call('/api/instances/start/1', { user: users[1], method: 'POST' });
+  assert.equal(r.status, 201);
+  assert.equal(r.json.data.status, 'RUNNING');
+  assert.match(r.json.data.url, /^http/);
+  assert.equal((await call('/api/instances/start/abc', { user: users[1], method: 'POST' })).status, 400);
 });
 
 test('เซสชัน และข้อมูล level ใน /auth/me ไม่หลุดรหัสผ่าน', async () => {
