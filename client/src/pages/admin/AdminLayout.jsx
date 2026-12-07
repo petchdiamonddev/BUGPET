@@ -11,7 +11,7 @@ export default function AdminLayout() {
       <div className="shell">
         <nav className="side" aria-label="เมนูผู้ดูแล">
           {N.map(([to, I, t, end]) => (
-            <NavLink key={to} to={to} end={end} style={({ isActive }) => ({ display: 'flex', gap: 10, alignItems: 'center', padding: '9px 12px', borderRadius: 9, fontWeight: 500, color: isActive ? 'var(--pr)' : 'var(--ink2)', background: isActive ? 'var(--prs)' : 'none' })}>
+            <NavLink key={to} to={to} end={end} className={({ isActive }) => (isActive ? 'on' : '')}>
               <I size={16} />{t}
             </NavLink>
           ))}
