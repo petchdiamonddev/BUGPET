@@ -47,6 +47,21 @@ router.get(
   }
 );
 
+// Security
+router.get('/security', (req, res) => adminController.getSecurityOverview(req, res));
+router.get(
+  '/login-events',
+  validate({
+    query: z.object({
+      success: optionalEnum(['true', 'false'], 'สถานะ'),
+      ip: optionalText(64, 'IP'),
+      page: optionalInt(1, 100000, 1, 'หน้า'),
+      limit: optionalInt(1, 100, 30, 'จำนวนต่อหน้า'),
+    }),
+  }),
+  (req, res) => adminController.listLoginEvents(req, res)
+);
+
 // User Management
 const userQuerySchema = {
   query: z.object({

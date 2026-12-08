@@ -110,3 +110,54 @@ test('PATCH /auth/me ตรวจ username และ POST /auth/me/email ตร�
   const d = await call('/api/auth/me', { user: users[1], method: 'DELETE', body: {} });
   assert.equal(d.status, 400);
 });
+
+test('สมัครสมาชิกต้องยอมรับข้อกำหนด (acceptTerms) ก่อน', async () => {
+  fakePrisma.user.findFirst = async () => null;
+  const res = await call('/api/auth/register', { method: 'POST', body: { username: 'newbie', email: 'n@x.io', password: 'Str0ng!Passw0rd' } });
+  assert.equal(res.status, 400);
+  assert.equal(res.json.error?.code ?? res.json.code, 'TERMS_REQUIRED');
+});
+
+test('route ความปลอดภัยของแอดมินและข้อมูลส่วนตัวต้องล็อกอิน/เป็น ADMIN', async () => {
+  for (const p of ['/api/auth/me/logins', '/api/auth/me/export', '/api/admin/security', '/api/admin/login-events']) {
+    assert.equal((await call(p)).status, 401, p);
+  }
+  for (const p of ['/api/admin/security', '/api/admin/login-events']) {
+    assert.equal((await call(p, { user: users[1] })).status, 403, p);
+  }
+});
+
+test('แอดมินเปิดดู /admin/security และ /admin/login-events ได้', async () => {
+  fakePrisma.loginEvent = {
+    count: async () => 2,
+    findMany: async () => [],
+    groupBy: async () => [{ ip: '1.2.3.4', _count: { _all: 7 } }],
+  };
+  fakePrisma.user.count = async () => 1;
+  fakePrisma.user.findMany = async () => [];
+  const sec = await call('/api/admin/security', { user: users[2] });
+  assert.equal(sec.status, 200);
+  assert.equal(sec.json.data.failed24h, 2);
+  assert.deepEqual(sec.json.data.failingIps, [{ ip: '1.2.3.4', count: 7 }]);
+  const ev = await call('/api/admin/login-events?success=false&ip=1.2', { user: users[2] });
+  assert.equal(ev.status, 200);
+});
+
+test('การเปิดดูข้อมูลผู้ใช้โดยแอดมินถูกบันทึก audit และมีสัญญาณเสี่ยง', async () => {
+  logs.length = 0;
+  fakePrisma.user.findUnique = async ({ where }) =>
+    where.id === 3
+      ? { id: 3, username: 'victim', email: 'v@x.io', role: 'USER', points: 0, bio: null, isBanned: false, lastLoginAt: null, createdAt: new Date(),
+          registeredIp: '9.9.9.9', lastLoginIp: '9.9.9.9', failedLogins: 4, termsAcceptedAt: null, termsVersion: null,
+          solves: [], badges: [], sessions: [], loginEvents: [{ id: 1, success: false, reason: 'BAD_PASSWORD', ip: '9.9.9.9', userAgent: 'ua', createdAt: new Date() }],
+          _count: { hintUnlocks: 0, labInstances: 0 } }
+      : users[where.id] ?? null;
+  fakePrisma.loginEvent.count = async () => 6;
+  fakePrisma.loginEvent.findMany = async () => [{ ip: '9.9.9.9', user: { id: 7, username: 'twin' } }];
+  const res = await call('/api/admin/users/3', { user: users[2] });
+  assert.equal(res.status, 200);
+  const codes = res.json.data.risk.map((r) => r.code);
+  assert.ok(codes.includes('MANY_FAILED_LOGINS') && codes.includes('SHARED_IP') && codes.includes('NO_CONSENT'));
+  assert.equal(res.json.data.sharedIpUsers[0].username, 'twin');
+  assert.ok(logs.some((l) => l.action === 'user.view' && l.targetId === '3'));
+});

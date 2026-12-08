@@ -18,8 +18,8 @@ const clearRefreshCookie = (res) =>
 // จึงได้รูปแบบ { success, code, message } เหมือน route อื่น
 class AuthController {
   async register(req, res) {
-    const { username, email, password } = req.body;
-    const newUser = await authService.register({ username, email, password });
+    const { username, email, password, acceptTerms } = req.body;
+    const newUser = await authService.register({ username, email, password, acceptTerms, ip: req.ip });
     return res.status(201).json({
       success: true,
       message: 'สมัครสมาชิกสำเร็จ',
@@ -33,6 +33,7 @@ class AuthController {
       identifier: identifier || username || email,
       password,
       userAgent: req.get('user-agent'),
+      ip: req.ip,
     });
 
     // ตั้งค่า HttpOnly Cookie สำหรับ Refresh Token
@@ -110,6 +111,17 @@ class AuthController {
   async changeEmail(req, res) {
     const data = await authService.changeEmail(req.user.id, req.body);
     return res.status(200).json({ success: true, message: 'เปลี่ยนอีเมลเรียบร้อยแล้ว', data });
+  }
+
+  async listLogins(req, res) {
+    const data = await authService.listLogins(req.user.id);
+    return res.status(200).json({ success: true, data });
+  }
+
+  async exportData(req, res) {
+    const data = await authService.exportData(req.user.id);
+    res.setHeader('Content-Disposition', 'attachment; filename="bugpet-my-data.json"');
+    return res.status(200).json({ success: true, data });
   }
 
   async listSessions(req, res) {

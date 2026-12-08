@@ -11,13 +11,37 @@ import { evaluateRefresh, MAX_SESSIONS_PER_USER } from './session.rules.js';
 import { checkPassword } from '../../utils/password.js';
 import { AppError } from '../../utils/errors.js';
 import { levelFromPoints } from '../../utils/level.js';
+import { TERMS_VERSION } from '../../config/legal.js';
+import { logger } from '../../config/logger.js';
+import { cleanDisplayName, cleanLocation, cleanWebsite } from './profile.rules.js';
 
 const USERNAME_REGEX = /^[a-zA-Z0-9_.-]{3,24}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// ตัดรหัสผ่านและข้อมูลความปลอดภัย (IP, จำนวนครั้งที่ล็อกอินผิด) ออก ไม่ให้หลุดไปกับ response ทั่วไป
 const safeUser = (user) => {
-  const { password, ...safe } = user;
+  const { password, registeredIp, lastLoginIp, failedLogins, ...safe } = user;
   return { ...safe, level: levelFromPoints(user.points) };
+};
+
+const clip = (v, n) => (v ? String(v).slice(0, n) : null);
+
+// บันทึกประวัติเข้าสู่ระบบ ถ้าบันทึกไม่ได้ต้องไม่ทำให้การล็อกอินล้ม
+const recordLogin = async ({ userId, identifier, success, reason, ip, userAgent }) => {
+  try {
+    await prisma.loginEvent.create({
+      data: {
+        userId: userId ?? null,
+        identifier: String(identifier).slice(0, 64),
+        success,
+        reason: reason ?? null,
+        ip: clip(ip, 64),
+        userAgent: clip(userAgent, 255),
+      },
+    });
+  } catch (err) {
+    logger.error({ msg: 'Login event failed', error: err.message });
+  }
 };
 
 // เข้ารหัส Refresh Token แบบ SHA-256 ก่อนเก็บลงฐานข้อมูล เพื่อป้องกัน Token รั่วไหลหาก DB ถูกโจมตี
@@ -47,7 +71,7 @@ const makeRoomForSession = async (userId) => {
 };
 
 class AuthService {
-  async register({ username, email, password }) {
+  async register({ username, email, password, acceptTerms, ip }) {
     const cleanUsername = String(username || '').trim();
     const cleanEmail = String(email || '').trim().toLowerCase();
 
@@ -66,6 +90,11 @@ class AuthService {
     const passwordProblem = checkPassword(password);
     if (passwordProblem) {
       throw new AppError(400, 'VALIDATION_ERROR', passwordProblem);
+    }
+
+    // ต้องยอมรับข้อกำหนดและนโยบายความเป็นส่วนตัวก่อนสร้างบัญชี (PDPA: ความยินยอมต้องเป็นการกระทำที่ชัดเจน)
+    if (acceptTerms !== true) {
+      throw new AppError(400, 'TERMS_REQUIRED', 'กรุณายอมรับข้อกำหนดการใช้งานและนโยบายความเป็นส่วนตัวก่อนสมัครสมาชิก');
     }
 
     // ตรวจสอบชื่อผู้ใช้และอีเมลซ้ำ
@@ -89,13 +118,16 @@ class AuthService {
         username: cleanUsername,
         email: cleanEmail,
         password: hashedPassword,
+        termsAcceptedAt: new Date(),
+        termsVersion: TERMS_VERSION,
+        registeredIp: clip(ip, 64),
       },
     });
 
     return safeUser(newUser);
   }
 
-  async login({ identifier, password, userAgent }) {
+  async login({ identifier, password, userAgent, ip }) {
     const cleanIdentifier = String(identifier || '').trim();
     if (!cleanIdentifier || !password) {
       throw new AppError(400, 'VALIDATION_ERROR', 'กรุณากรอกชื่อผู้ใช้/อีเมล และรหัสผ่าน');
@@ -112,24 +144,29 @@ class AuthService {
 
     // ป้องกัน User Enumeration Attack โดยใช้ข้อความเดียวกันเสมอ
     if (!user) {
+      await recordLogin({ identifier: cleanIdentifier, success: false, reason: 'UNKNOWN_USER', ip, userAgent });
       throw new AppError(401, 'INVALID_CREDENTIALS', 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
     }
 
     const isMatch = await bcrypt.compare(String(password), user.password);
     if (!isMatch) {
+      await prisma.user.update({ where: { id: user.id }, data: { failedLogins: { increment: 1 } } }).catch(() => {});
+      await recordLogin({ userId: user.id, identifier: cleanIdentifier, success: false, reason: 'BAD_PASSWORD', ip, userAgent });
       throw new AppError(401, 'INVALID_CREDENTIALS', 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
     }
 
     // เช็คแบนหลังตรวจรหัสผ่าน ไม่ให้คนเดาชื่อผู้ใช้แล้วรู้ว่าบัญชีไหนโดนแบน
     if (user.isBanned) {
+      await recordLogin({ userId: user.id, identifier: cleanIdentifier, success: false, reason: 'BANNED', ip, userAgent });
       throw new AppError(403, 'ACCOUNT_BANNED', 'บัญชีนี้ถูกระงับการใช้งาน กรุณาติดต่อผู้ดูแลระบบ');
     }
 
-    // บันทึกเวลาเข้าใช้งานล่าสุด
+    // บันทึกเวลา/IP ที่เข้าใช้งานล่าสุด และรีเซ็ตตัวนับล็อกอินผิด
     await prisma.user.update({
       where: { id: user.id },
-      data: { lastLoginAt: new Date() },
+      data: { lastLoginAt: new Date(), lastLoginIp: clip(ip, 64), failedLogins: 0 },
     });
+    await recordLogin({ userId: user.id, identifier: cleanIdentifier, success: true, ip, userAgent });
 
     // ออก Access Token และ Refresh Token (1 อุปกรณ์ = 1 เซสชัน)
     await makeRoomForSession(user.id);
@@ -144,6 +181,7 @@ class AuthService {
         tokenHash: hashToken(refreshToken),
         expiresAt: expiryOf(refreshToken),
         userAgent: userAgent ? String(userAgent).slice(0, 255) : null,
+        ip: clip(ip, 64),
       },
     });
 
@@ -260,7 +298,7 @@ class AuthService {
     return safeUser(user);
   }
 
-  async updateProfile(userId, { bio, username }) {
+  async updateProfile(userId, { bio, username, displayName, location, website }) {
     const cleanBio = bio !== undefined ? (bio ? String(bio).slice(0, 280) : null) : undefined;
 
     let cleanUsername;
@@ -276,11 +314,21 @@ class AuthService {
       if (taken) throw new AppError(409, 'USERNAME_TAKEN', 'ชื่อผู้ใช้นี้ถูกใช้งานไปแล้ว');
     }
 
+    const cleanSite = cleanWebsite(website);
+    if (cleanSite && typeof cleanSite === 'object') {
+      throw new AppError(400, 'VALIDATION_ERROR', cleanSite.error);
+    }
+    const cleanName = cleanDisplayName(displayName);
+    const cleanPlace = cleanLocation(location);
+
     const user = await prisma.user.update({
       where: { id: userId },
       data: {
         ...(cleanBio !== undefined ? { bio: cleanBio } : {}),
         ...(cleanUsername !== undefined ? { username: cleanUsername } : {}),
+        ...(cleanName !== undefined ? { displayName: cleanName } : {}),
+        ...(cleanPlace !== undefined ? { location: cleanPlace } : {}),
+        ...(cleanSite !== undefined ? { website: cleanSite } : {}),
       },
     });
     return safeUser(user);
@@ -321,11 +369,12 @@ class AuthService {
     const sessions = await prisma.refreshSession.findMany({
       where: { userId, expiresAt: { gt: new Date() } },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, createdAt: true, rotatedAt: true, userAgent: true },
+      select: { id: true, createdAt: true, rotatedAt: true, userAgent: true, ip: true },
     });
     return sessions.map((s) => ({
       id: s.id,
       userAgent: s.userAgent,
+      ip: s.ip,
       createdAt: s.createdAt,
       lastActiveAt: s.rotatedAt ?? s.createdAt,
       current: s.id === currentId,
@@ -339,6 +388,36 @@ class AuthService {
   }
 
   // ลบบัญชีตัวเอง ต้องยืนยันด้วยรหัสผ่าน solves/badges/sessions/instances ลบตาม cascade
+  // ประวัติเข้าสู่ระบบของตัวเอง (เหมือน security log ของ GitHub) ให้เจ้าของบัญชีสังเกตการเข้าที่ผิดปกติได้
+  async listLogins(userId, limit = 20) {
+    return prisma.loginEvent.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+      select: { id: true, success: true, reason: true, ip: true, userAgent: true, createdAt: true },
+    });
+  }
+
+  // สิทธิในการเข้าถึงและขอรับสำเนาข้อมูลส่วนบุคคล (PDPA มาตรา 30 และ 31) ส่งออกเป็น JSON ไม่รวมรหัสผ่านและ token
+  async exportData(userId) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true, username: true, email: true, role: true, points: true, bio: true, displayName: true,
+        location: true, website: true, createdAt: true, lastLoginAt: true, termsAcceptedAt: true, termsVersion: true,
+        registeredIp: true, lastLoginIp: true,
+        solves: { select: { solvedAt: true, hintsUsed: true, lab: { select: { id: true, title: true } } } },
+        hintUnlocks: { select: { labId: true, hintIndex: true, unlockedAt: true } },
+        badges: { select: { earnedAt: true, badge: { select: { name: true } } } },
+        sessions: { where: { expiresAt: { gt: new Date() } }, select: { createdAt: true, userAgent: true, ip: true } },
+        labInstances: { select: { labId: true, status: true, startedAt: true, stoppedAt: true }, orderBy: { startedAt: 'desc' }, take: 200 },
+        loginEvents: { select: { success: true, reason: true, ip: true, userAgent: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 500 },
+      },
+    });
+    if (!user) throw new AppError(404, 'USER_NOT_FOUND', 'ไม่พบข้อมูลผู้ใช้');
+    return { exportedAt: new Date().toISOString(), note: 'สำเนาข้อมูลส่วนบุคคลของคุณใน BUGPET ไม่รวมรหัสผ่านและ token', ...user };
+  }
+
   async deleteAccount(userId, { password }) {
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new AppError(404, 'USER_NOT_FOUND', 'ไม่พบข้อมูลผู้ใช้');

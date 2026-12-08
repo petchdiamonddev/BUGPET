@@ -1,3 +1,4 @@
+import { buildCalendar } from './calendar.rules.js';
 import { prisma } from '../../config/prisma.js';
 import { notFound } from '../../utils/errors.js';
 import { solvePoints } from '../../utils/hints.js';
@@ -121,6 +122,9 @@ class LeaderboardService {
         role: true,
         points: true,
         bio: true,
+        displayName: true,
+        location: true,
+        website: true,
         isBanned: true,
         createdAt: true,
         lastLoginAt: true,
@@ -153,6 +157,10 @@ class LeaderboardService {
       points: user.points,
       level: levelFromPoints(user.points),
       bio: user.bio,
+      displayName: user.displayName,
+      location: user.location,
+      website: user.website,
+      calendar: buildCalendar(user.solves),
       createdAt: user.createdAt,
       lastLoginAt: user.lastLoginAt,
       rank: higherRankCount + 1,
