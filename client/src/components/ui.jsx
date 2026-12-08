@@ -21,7 +21,7 @@ export function Avatar({ name = '?', size = '' }) {
     <span className={`av ${size}`} aria-hidden="true">
       <svg viewBox="-1 -1 7 7" width="100%" height="100%">
         {cells.map(([x, y]) => (
-          <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill={`hsl(${h % 360} 62% 46%)`} />
+          <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill={`hsl(${h % 360} 42% 40%)`} />
         ))}
       </svg>
     </span>
@@ -78,6 +78,37 @@ export function LabCard({ lab }) {
   );
 }
 
+// แถวด่านแบบตารางเวลา: ตัวเลขคะแนนใหญ่ ชื่อด่าน ระดับ และสถานะ
+export function LabLane({ lab, next, compact }) {
+  return (
+    <Link to={`/labs/${lab.id}`} className={`lane${next ? ' next' : ''}${lab.isSolved ? ' sol' : ''}`}>
+      <span className="fig">{lab.points}</span>
+      <span><b>{lab.title}</b><small>{compact ? `${DIFF_TH[lab.difficulty]} · ` : ''}{lab.shortDescription}</small></span>
+      {!compact && <DiffChip d={lab.difficulty} />}
+      {lab.isSolved ? <span className="chip easy"><Check size={13} />ผ่านแล้ว</span> : next ? <span className="chip pr">ถัดไป</span> : compact ? <span /> : <span className="chip nu">เปิดดู</span>}
+    </Link>
+  );
+}
+
+// ตารางด่าน จัดกลุ่มตามระดับ (grouped) หรือเรียงต่อกันตามลำดับที่ได้มา
+export function Timetable({ labs, grouped = true, showNext = false }) {
+  const nextId = showNext ? labs.find((l) => !l.isSolved)?.id : null;
+  if (!grouped) return <div className="tt">{labs.map((l) => <LabLane key={l.id} lab={l} next={l.id === nextId} />)}</div>;
+  return (
+    <div className="tt">
+      {['EASY', 'MEDIUM', 'HARD'].map((d) => {
+        const g = labs.filter((l) => l.difficulty === d);
+        return g.length ? (
+          <section key={d}>
+            <h3>{DIFF_TH[d]} · {g.length} ด่าน</h3>
+            {g.map((l) => <LabLane key={l.id} lab={l} next={l.id === nextId} />)}
+          </section>
+        ) : null;
+      })}
+    </div>
+  );
+}
+
 export function LeaderRow({ e, meId }) {
   const me = e.id === meId;
   return (
@@ -105,7 +136,11 @@ export function LevelBar({ level }) {
   );
 }
 
-export const Loading = ({ text = 'กำลังโหลด…' }) => <div className="card pad note" style={{ textAlign: 'center', padding: 40 }}>{text}</div>;
+export const Loading = ({ text = 'กำลังโหลด…' }) => (
+  <div role="status" aria-label={text}>
+    <div className="skel" /><div className="skel" /><div className="skel" /><span className="note">{text}</span>
+  </div>
+);
 
 export function ErrorBox({ error, retry }) {
   return (

@@ -49,10 +49,9 @@ const allowedOrigins = process.env.CLIENT_ORIGIN
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-      return callback(new Error('ไม่อนุญาตโดยนโยบาย CORS'));
+      // origin ที่ไม่อยู่ในรายการแค่ไม่ได้รับ header CORS (เบราว์เซอร์จะบล็อกเอง)
+      // ไม่โยน error เพราะคำขอแบบ same-origin ผ่าน proxy (เช่น nginx, vite) ก็ส่ง Origin มาด้วย
+      return callback(null, !origin || allowedOrigins.includes(origin));
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],

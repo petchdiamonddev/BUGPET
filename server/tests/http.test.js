@@ -39,6 +39,22 @@ const call = async (path, { user, method = 'GET', body } = {}) => {
   return { status: res.status, json: await res.json() };
 };
 
+test('ผู้เยี่ยมชมดูรายการด่านและรายละเอียดด่านได้ (ไม่ถูก router คำใบ้ล็อกไว้)', async () => {
+  fakePrisma.lab.findMany = async () => [];
+  fakePrisma.lab.count = async () => 0;
+  fakePrisma.lab.findUnique = async () => ({ ...lab, title: 'A', description: 'd', difficulty: 'EASY', tags: [], _count: { solves: 0 } });
+  const list = await call('/api/labs');
+  assert.notEqual(list.status, 401, 'GET /api/labs ต้องไม่บังคับล็อกอิน');
+  const one = await call('/api/labs/1');
+  assert.notEqual(one.status, 401, 'GET /api/labs/:id ต้องไม่บังคับล็อกอิน');
+});
+
+test('Origin ที่ไม่อยู่ในรายการไม่ทำให้ได้ 500', async () => {
+  const res = await fetch(base + '/api/auth/refresh', { method: 'POST', headers: { Origin: 'http://127.0.0.1:5173' } });
+  assert.notEqual(res.status, 500);
+  assert.equal(res.headers.get('access-control-allow-origin'), null);
+});
+
 test('ต้องล็อกอินก่อนใช้ route ใหม่', async () => {
   for (const p of ['/api/labs/1/hints', '/api/instances/me', '/api/auth/sessions']) {
     assert.equal((await call(p)).status, 401, p);
