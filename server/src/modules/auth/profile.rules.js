@@ -29,11 +29,3 @@ export const cleanWebsite = (v) => {
   return url.toString();
 };
 
-// รูปประจำตัวเก็บเป็นรหัสสั้น p:<seed>:<hue> ไม่รับไฟล์/URL จากผู้ใช้ จึงไม่มีความเสี่ยงเรื่องเนื้อหาหรือการติดตาม
-export const cleanAvatar = (v) => {
-  if (v === undefined) return undefined;
-  if (v === null || v === '') return null;
-  const m = /^p:(\d{1,6}):(\d{1,3})$/.exec(String(v));
-  if (!m || Number(m[2]) > 359) return { error: 'รูปประจำตัวไม่ถูกต้อง' };
-  return String(v);
-};

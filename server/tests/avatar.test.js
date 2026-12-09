@@ -2,22 +2,23 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import { randomAvatar, isImageAvatar, imageAvatarCode } from '../src/modules/avatars/avatar.rules.js';
-import { cleanAvatar } from '../src/modules/auth/profile.rules.js';
 
 process.env.DATABASE_URL = 'postgres://x';
 const { processAvatar } = await import('../src/modules/avatars/avatar.service.js');
 
-test('randomAvatar สร้างรหัสที่ผ่านการตรวจของ cleanAvatar เสมอ', () => {
-  for (let i = 0; i < 200; i += 1) assert.ok(!cleanAvatar(randomAvatar())?.error);
-  const a = randomAvatar(() => 0.5);
-  assert.equal(a, 'p:500000:180');
-  assert.ok(!cleanAvatar(a)?.error);
+test('randomAvatar สร้างรหัส p:<seed>:<hue> ที่ hue ไม่เกิน 359 เสมอ', () => {
+  for (let i = 0; i < 500; i += 1) {
+    const m = /^p:(\d{1,6}):(\d{1,3})$/.exec(randomAvatar());
+    assert.ok(m && Number(m[2]) <= 359);
+  }
+  assert.equal(randomAvatar(() => 0.5), 'p:500000:180');
 });
 
-test('รหัสรูปอัปโหลด (img:) ตั้งผ่าน PATCH ไม่ได้ ต้องผ่านการอัปโหลดเท่านั้น', () => {
+test('รหัสรูปอัปโหลดมีรูปแบบ img:<เวลา> และรหัสลายไม่ถูกนับว่าเป็นรูป', () => {
   assert.ok(isImageAvatar(imageAvatarCode(123)));
-  assert.ok(cleanAvatar('img:123')?.error);
   assert.ok(!isImageAvatar('img:abc'));
+  assert.ok(!isImageAvatar('p:1:2'));
+  assert.ok(!isImageAvatar(null));
 });
 
 test('processAvatar ย่อเป็น webp 256x256 ตัด metadata และปฏิเสธไฟล์ที่ไม่ใช่รูป', async () => {

@@ -34,6 +34,16 @@ export const avatarService = {
     return code;
   },
 
+  // ลบรูปที่อัปโหลด กลับไปใช้ลายที่ระบบสุ่มให้ตอนสร้างบัญชี
+  async remove(userId) {
+    const u = await prisma.user.findUnique({ where: { id: userId }, select: { avatarGenerated: true } });
+    await prisma.$transaction([
+      prisma.avatarImage.deleteMany({ where: { userId } }),
+      prisma.user.update({ where: { id: userId }, data: { avatar: u?.avatarGenerated ?? null } }),
+    ]);
+    return u?.avatarGenerated ?? null;
+  },
+
   async get(userId) {
     return prisma.avatarImage.findUnique({ where: { userId }, select: { data: true } });
   },

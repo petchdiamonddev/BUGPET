@@ -31,6 +31,11 @@ router.put(
   }
 );
 
+router.delete('/me/avatar', authenticate, uploadLimiter, async (req, res) => {
+  const avatar = await avatarService.remove(req.user.id);
+  res.status(200).json({ success: true, message: 'ลบรูปที่อัปโหลดแล้ว', data: { avatar } });
+});
+
 // ดูรูปของผู้ใช้ (สาธารณะ เหมือนหน้าโปรไฟล์) URL มี ?v=<รหัสรูป> จึงแคชได้ยาว
 router.get('/:id/avatar', async (req, res) => {
   const id = Number(req.params.id);

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, NavLink, Navigate, useParams } from 'react-router-dom';
-import { User, Pencil, Lock, ShieldCheck, Download, Monitor, Smartphone, Shuffle, Upload } from 'lucide-react';
+import { User, Pencil, Lock, ShieldCheck, Download, Monitor, Smartphone, Trash2, Upload } from 'lucide-react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useFetch } from '../hooks.js';
@@ -8,7 +8,7 @@ import ProfileHeader from '../components/ProfileHeader.jsx';
 import { PwField, PwMeter } from '../components/PwField.jsx';
 import { TERMS_VERSION } from '../legal.js';
 import { deviceName } from '../device.js';
-import { Avatar, parseAvatar, DiffChip, BadgeIcon, LevelBar, tierClass, Loading, ErrorBox, useToast } from '../components/ui.jsx';
+import { Avatar, DiffChip, BadgeIcon, LevelBar, tierClass, Loading, ErrorBox, useToast } from '../components/ui.jsx';
 import { fmt, ago, dateTh } from '../util.js';
 
 function Overview() {
@@ -44,53 +44,29 @@ function Overview() {
   );
 }
 
-const HUES = [210, 175, 140, 95, 45, 20, 350, 320, 280, 245];
-const rnd = () => Math.floor(Math.random() * 1_000_000);
-
-// เลือกรูปประจำตัว: เลือกลายจากตัวเลือกที่สุ่มให้ + เลือกสี หรือกลับไปใช้ลายตามชื่อผู้ใช้
-function AvatarPicker({ id, name, value, onChange, onPick, pendingUrl, onCancelPending, error }) {
-  const cur = parseAvatar(value);
-  const isImg = /^img:/.test(value || '');
+// เปลี่ยนรูปประจำตัว: เลือกไฟล์รูปของตัวเอง (หรือลบรูปที่อัปโหลดเพื่อกลับไปใช้ลายตั้งต้น) การเปลี่ยนแปลงมีผลเมื่อกดบันทึกเท่านั้น
+function AvatarPicker({ id, name, value, pendingUrl, removing, onPick, onCancel, onRemove, error }) {
+  const hasPhoto = /^img:/.test(value || '');
   const file = useRef(null);
-  const [seeds, setSeeds] = useState(() => Array.from({ length: 8 }, rnd));
-  const hue = cur ? cur.hue : 210;
   return (
     <fieldset className="avpick">
       <legend>รูปประจำตัว</legend>
       <div className="avtop">
         {pendingUrl
           ? <span className="av lg"><img src={pendingUrl} alt="ตัวอย่างรูปที่เลือก" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /></span>
-          : <Avatar name={name} avatar={value} id={id} size="lg" />}
+          : <Avatar name={name} avatar={removing ? null : value} id={id} size="lg" />}
         <div>
-          <b>{pendingUrl ? 'รูปที่เลือก (ยังไม่ได้บันทึก)' : isImg ? 'รูปที่คุณอัปโหลด' : cur ? 'ลายที่ระบบสุ่มให้ / คุณเลือก' : 'ลายอัตโนมัติจากชื่อผู้ใช้'}</b>
-          <p className="note">เลือกรูปของคุณเอง หรือเลือกลายและสีที่ชอบ การเปลี่ยนแปลงจะมีผลเมื่อกด "บันทึกการเปลี่ยนแปลง" ด้านล่างเท่านั้น</p>
-          <div style={{ marginTop: 8 }}>
+          <b>{pendingUrl ? 'รูปที่เลือก (ยังไม่ได้บันทึก)' : removing ? 'จะลบรูปที่อัปโหลด (ยังไม่ได้บันทึก)' : hasPhoto ? 'รูปที่คุณอัปโหลด' : 'รูปตั้งต้น (ระบบสร้างให้ตอนสมัคร)'}</b>
+          <p className="note">การเปลี่ยนแปลงจะมีผลเมื่อกด "บันทึกการเปลี่ยนแปลง" ด้านล่างเท่านั้น ถ้าไม่บันทึกจะใช้รูปเดิม</p>
+          <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onPick(f); }} />
             <button type="button" className="btn gh sm" onClick={() => file.current?.click()}><Upload size={14} />เลือกรูป</button>
-            {pendingUrl && <button type="button" className="btn gh sm" style={{ marginLeft: 8 }} onClick={onCancelPending}>ยกเลิกรูปที่เลือก</button>}
+            {(pendingUrl || removing) && <button type="button" className="btn gh sm" onClick={onCancel}>ยกเลิกการเปลี่ยนรูป</button>}
+            {hasPhoto && !pendingUrl && !removing && <button type="button" className="btn gh sm" onClick={onRemove}><Trash2 size={14} />ลบรูปที่อัปโหลด</button>}
           </div>
           {error && <div className="err" role="alert">{error}</div>}
           <p className="help">PNG, JPEG หรือ WebP ไม่เกิน 2 MB ระบบจะครอปเป็นสี่เหลี่ยมจัตุรัสและลบข้อมูลในไฟล์ (เช่น พิกัด GPS)</p>
         </div>
-      </div>
-      <div className="avgrid" role="radiogroup" aria-label="เลือกลาย">
-        {seeds.map((sd) => {
-          const code = `p:${sd}:${hue}`;
-          return (
-            <button key={sd} type="button" role="radio" aria-checked={cur?.seed === sd} className={cur?.seed === sd ? 'on' : ''} onClick={() => onChange(code)} aria-label={`ลายที่ ${sd}`}>
-              <Avatar name={name} avatar={code} />
-            </button>
-          );
-        })}
-      </div>
-      <div className="avtools">
-        <div className="hues" role="radiogroup" aria-label="เลือกสี">
-          {HUES.map((h) => (
-            <button key={h} type="button" role="radio" aria-checked={cur?.hue === h} className={cur?.hue === h ? 'on' : ''} style={{ background: `hsl(${h} 42% 40%)` }} onClick={() => onChange(`p:${cur ? cur.seed : seeds[0]}:${h}`)} aria-label={`สี ${h}`} />
-          ))}
-        </div>
-        <button type="button" className="btn gh sm" onClick={() => setSeeds(Array.from({ length: 8 }, rnd))}><Shuffle size={14} />สุ่มลายใหม่</button>
-        {(cur || isImg) && <button type="button" className="btn gh sm" onClick={() => onChange(null)}>ใช้ลายตามชื่อผู้ใช้</button>}
       </div>
     </fieldset>
   );
@@ -99,34 +75,37 @@ function AvatarPicker({ id, name, value, onChange, onPick, pendingUrl, onCancelP
 function Edit() {
   const { user, patchUser } = useAuth();
   const { toast } = useToast();
-  const [f, setF] = useState({ avatar: user.avatar || null, username: user.username, displayName: user.displayName || '', bio: user.bio || '', location: user.location || '', website: user.website || '' });
+  const [f, setF] = useState({ username: user.username, displayName: user.displayName || '', bio: user.bio || '', location: user.location || '', website: user.website || '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [pending, setPending] = useState(null); // รูปที่เลือกไว้แต่ยังไม่ได้บันทึก { file, url }
+  const [removing, setRemoving] = useState(false); // ขอลบรูปที่อัปโหลด (ยังไม่ได้บันทึก)
   const [picErr, setPicErr] = useState('');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const dirty = !!pending || f.avatar !== (user.avatar || null) || f.username !== user.username || f.displayName !== (user.displayName || '') || f.bio !== (user.bio || '') || f.location !== (user.location || '') || f.website !== (user.website || '');
+  const dirty = !!pending || removing || f.username !== user.username || f.displayName !== (user.displayName || '') || f.bio !== (user.bio || '') || f.location !== (user.location || '') || f.website !== (user.website || '');
   const clearPending = () => setPending((p) => { if (p) URL.revokeObjectURL(p.url); return null; });
+  const cancelPic = () => { clearPending(); setRemoving(false); setPicErr(''); };
   // เลือกไฟล์แค่ตรวจเบื้องต้นและแสดงตัวอย่าง ยังไม่ส่งขึ้นเซิร์ฟเวอร์จนกว่าจะกดบันทึก
   const pick = (file) => {
     if (file.size > 2 * 1024 * 1024) return setPicErr('ไฟล์ใหญ่เกิน 2 MB');
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) return setPicErr('รองรับเฉพาะ PNG, JPEG และ WebP');
     setPicErr('');
+    setRemoving(false);
     setPending((p) => { if (p) URL.revokeObjectURL(p.url); return { file, url: URL.createObjectURL(file) }; });
   };
-  const choose = (avatar) => { clearPending(); setPicErr(''); setF({ ...f, avatar }); };
   const save = async (e) => {
     e.preventDefault();
     setBusy(true); setErr('');
     try {
-      let uploaded = null;
-      if (pending) uploaded = (await api('/users/me/avatar', { method: 'PUT', body: pending.file })).data.avatar;
-      const r = await api('/auth/me', { method: 'PATCH', body: { ...(pending || /^img:/.test(f.avatar || '') ? {} : { avatar: f.avatar }), username: f.username.trim(), displayName: f.displayName.trim() || null, bio: f.bio.trim() || null, location: f.location.trim() || null, website: f.website.trim() || null } });
+      let avatar = user.avatar;
+      if (pending) avatar = (await api('/users/me/avatar', { method: 'PUT', body: pending.file })).data.avatar;
+      else if (removing) avatar = (await api('/users/me/avatar', { method: 'DELETE' })).data.avatar;
+      const r = await api('/auth/me', { method: 'PATCH', body: { username: f.username.trim(), displayName: f.displayName.trim() || null, bio: f.bio.trim() || null, location: f.location.trim() || null, website: f.website.trim() || null } });
       const { bio, username, displayName, location, website } = r.data;
-      const avatar = uploaded ?? r.data.avatar;
       patchUser({ bio, username, displayName, location, website, avatar });
       clearPending();
-      setF({ avatar: avatar || null, username, displayName: displayName || '', bio: bio || '', location: location || '', website: website || '' });
+      setRemoving(false);
+      setF({ username, displayName: displayName || '', bio: bio || '', location: location || '', website: website || '' });
       toast('บันทึกโปรไฟล์แล้ว');
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
   };
@@ -134,7 +113,7 @@ function Edit() {
     <form className="card" onSubmit={save}>
       <div className="h">แก้ไขโปรไฟล์<small>ข้อมูลส่วนนี้แสดงบนหน้าโปรไฟล์สาธารณะ</small></div>
       <div className="pad stack">
-        <AvatarPicker id={user.id} name={f.username || user.username} value={f.avatar} onChange={choose} onPick={pick} pendingUrl={pending?.url} onCancelPending={clearPending} error={picErr} />
+        <AvatarPicker id={user.id} name={user.username} value={user.avatar} pendingUrl={pending?.url} removing={removing} onPick={pick} onCancel={cancelPic} onRemove={() => setRemoving(true)} error={picErr} />
         <div>
           <label className="l" htmlFor="pf-name">ชื่อที่แสดง</label>
           <input id="pf-name" className="in" value={f.displayName} onChange={set('displayName')} maxLength={40} placeholder="เช่น สมชาย ใจดี (ไม่บังคับ)" autoComplete="nickname" />
@@ -143,7 +122,7 @@ function Edit() {
         <div>
           <label className="l" htmlFor="pf-user">ชื่อผู้ใช้</label>
           <input id="pf-user" className="in" value={f.username} onChange={set('username')} maxLength={24} autoComplete="username" />
-          <div className="help">ตัวอักษรอังกฤษ ตัวเลข _ . - ยาว 3-24 ตัว รูปประจำตัวจะเปลี่ยนตามชื่อ</div>
+          <div className="help">ตัวอักษรอังกฤษ ตัวเลข _ . - ยาว 3-24 ตัว</div>
         </div>
         <div>
           <label className="l" htmlFor="bio">แนะนำตัว</label>

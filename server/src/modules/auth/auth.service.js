@@ -14,14 +14,14 @@ import { levelFromPoints } from '../../utils/level.js';
 import { randomAvatar } from '../avatars/avatar.rules.js';
 import { TERMS_VERSION } from '../../config/legal.js';
 import { logger } from '../../config/logger.js';
-import { cleanAvatar, cleanDisplayName, cleanLocation, cleanWebsite } from './profile.rules.js';
+import { cleanDisplayName, cleanLocation, cleanWebsite } from './profile.rules.js';
 
 const USERNAME_REGEX = /^[a-zA-Z0-9_.-]{3,24}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // ตัดรหัสผ่านและข้อมูลความปลอดภัย (IP, จำนวนครั้งที่ล็อกอินผิด) ออก ไม่ให้หลุดไปกับ response ทั่วไป
 const safeUser = (user) => {
-  const { password, registeredIp, lastLoginIp, failedLogins, ...safe } = user;
+  const { password, registeredIp, lastLoginIp, failedLogins, avatarGenerated, ...safe } = user;
   return { ...safe, level: levelFromPoints(user.points) };
 };
 
@@ -117,12 +117,14 @@ class AuthService {
 
     // เข้ารหัสผ่านด้วย bcrypt (Cost factor = 12)
     const hashedPassword = await bcrypt.hash(String(password), 12);
+    const generated = randomAvatar();
     const newUser = await prisma.user.create({
       data: {
         username: cleanUsername,
         email: cleanEmail,
         password: hashedPassword,
-        avatar: randomAvatar(),
+        avatar: generated,
+        avatarGenerated: generated,
         termsAcceptedAt: new Date(),
         termsVersion: TERMS_VERSION,
         registeredIp: clip(ip, 64),
@@ -305,7 +307,7 @@ class AuthService {
     return safeUser(user);
   }
 
-  async updateProfile(userId, { bio, username, displayName, location, website, avatar }) {
+  async updateProfile(userId, { bio, username, displayName, location, website }) {
     const cleanBio = bio !== undefined ? (bio ? String(bio).slice(0, 280) : null) : undefined;
 
     let cleanUsername;
@@ -325,15 +327,8 @@ class AuthService {
     if (cleanSite && typeof cleanSite === 'object') {
       throw new AppError(400, 'VALIDATION_ERROR', cleanSite.error);
     }
-    const cleanPic = cleanAvatar(avatar);
-    if (cleanPic && typeof cleanPic === 'object') {
-      throw new AppError(400, 'VALIDATION_ERROR', cleanPic.error);
-    }
     const cleanName = cleanDisplayName(displayName);
     const cleanPlace = cleanLocation(location);
-
-    // เลือกลายใหม่หรือกลับไปใช้ลายอัตโนมัติ = เลิกใช้รูปที่อัปโหลดไว้ ลบรูปเก่าทิ้ง
-    if (cleanPic !== undefined) await prisma.avatarImage.deleteMany({ where: { userId } });
 
     const user = await prisma.user.update({
       where: { id: userId },
@@ -343,7 +338,6 @@ class AuthService {
         ...(cleanName !== undefined ? { displayName: cleanName } : {}),
         ...(cleanPlace !== undefined ? { location: cleanPlace } : {}),
         ...(cleanSite !== undefined ? { website: cleanSite } : {}),
-        ...(cleanPic !== undefined ? { avatar: cleanPic } : {}),
       },
     });
     return safeUser(user);

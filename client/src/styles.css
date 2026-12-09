@@ -208,9 +208,6 @@ footer.foot{border-top:1px solid var(--ln)}.fg{display:grid;grid-template-column
 
 /* ตัวเลือกรูปประจำตัว */
 .avpick{border:0;padding:0;margin:0;display:grid;gap:12px;min-width:0}.avpick legend{font-weight:500;font-size:14px;color:var(--ink2);padding:0;margin-bottom:6px}.avtop{display:flex;gap:14px;align-items:center}
-.avgrid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;max-width:440px}.avgrid button{border:2px solid transparent;background:var(--sf);border-radius:14px;padding:4px;aspect-ratio:1;display:grid;place-items:center}.avgrid button .av{width:100%;height:100%}.avgrid button:hover{border-color:var(--ln2)}.avgrid button.on{border-color:var(--pr)}
-.avtools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.hues{display:flex;gap:6px}.hues button{width:26px;height:26px;border-radius:50%;border:2px solid var(--sf);box-shadow:0 0 0 1px var(--ln2)}.hues button.on{box-shadow:0 0 0 2px var(--pr)}
-@media (max-width:560px){.avgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 
 /* หน้า login/register รุ่นใหม่ */
 .auth>.r h2{font-size:26px;font-weight:500;margin:0}.auth .lk{color:var(--pr);font-weight:600}.auth .grow{flex:1}.acts2{display:flex;gap:10px}.acts2 .btn{min-height:48px}

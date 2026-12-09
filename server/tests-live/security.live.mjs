@@ -336,15 +336,21 @@ const meA = la.user, meB = lb.user;
     const r = await call(p);
     check('upload', `ขอรูปด้วย id ผิดปกติ ไม่ 500 / ไม่หลุด path: ${p.slice(11, 45)}`, r.status === 404 || r.status === 400, String(r.status));
   }
-  const setImg = await call('/api/auth/me', { method: 'PATCH', token: lb.token, body: { avatar: `img:${Date.now()}` } });
-  check('upload', 'ตั้งรหัสรูป img: เองผ่าน PATCH ไม่ได้ (ต้องอัปโหลดจริง)', setImg.status === 400, String(setImg.status));
-  for (const bad of ['http://evil.example/x.png', 'javascript:alert(1)', '"><script>', 'p:1:999', 'p:-1:5']) {
-    const r = await call('/api/auth/me', { method: 'PATCH', token: lb.token, body: { avatar: bad } });
-    check('upload', `avatar code ผิดรูปแบบถูกปฏิเสธ: ${bad}`, r.status === 400, String(r.status));
+  for (const bad of [`img:${Date.now()}`, 'p:1:2', 'http://evil.example/x.png', 'javascript:alert(1)', '"><script>']) {
+    const before = (await call('/api/auth/me', { token: lb.token })).json.data.avatar;
+    await call('/api/auth/me', { method: 'PATCH', token: lb.token, body: { avatar: bad, avatarGenerated: bad } });
+    const after = (await call('/api/auth/me', { token: lb.token })).json.data;
+    check('upload', `ตั้ง avatar เองผ่าน PATCH ไม่ได้ (ไม่มีผล): ${bad.slice(0, 30)}`, after.avatar === before && !('avatarGenerated' in after));
   }
-  await call('/api/auth/me', { method: 'PATCH', token: la.token, body: { avatar: 'p:5:100' } });
+  const reg0 = (await call('/api/auth/me', { token: lb.token })).json.data.avatar;
+  check('upload', 'ผู้ใช้ใหม่ได้ลายสุ่มตอนสมัคร (p:seed:hue)', /^p:\d+:\d{1,3}$/.test(reg0 || ''), String(reg0));
+  const up2 = await up(await png(80, 80), 'image/png', la.token);
+  const mid = (await call('/api/auth/me', { token: la.token })).json.data.avatar;
+  const del = await call('/api/users/me/avatar', { method: 'DELETE', token: la.token });
+  const afterDel = (await call('/api/auth/me', { token: la.token })).json.data.avatar;
   const gone = await fetch(`${BASE}/api/users/${meA.id}/avatar`);
-  check('upload', 'เปลี่ยนกลับเป็นลายแล้ว รูปที่อัปโหลดถูกลบจริง (404)', gone.status === 404, String(gone.status));
+  check('upload', 'ลบรูปที่อัปโหลดแล้วกลับไปเป็นลายสุ่มตั้งต้นตอนสมัคร (ไม่สุ่มใหม่) และรูปถูกลบจริง (404)', up2.status === 200 && /^img:/.test(mid) && del.status === 200 && afterDel === meA.avatar && gone.status === 404, `${mid} ${afterDel} ${meA.avatar} ${gone.status}`);
+  check('upload', 'ต้องล็อกอินจึงลบรูปได้', (await call('/api/users/me/avatar', { method: 'DELETE' })).status === 401);
 }
 
 // ---------- 10. การแข่งขัน/แล็บ (ส่ง flag รัวๆ ไปรันท้ายสุดพร้อม rate limit อื่น) ----------

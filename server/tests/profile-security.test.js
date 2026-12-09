@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanAvatar, cleanDisplayName, cleanLocation, cleanWebsite } from '../src/modules/auth/profile.rules.js';
+import { cleanDisplayName, cleanLocation, cleanWebsite } from '../src/modules/auth/profile.rules.js';
 import { riskSignals } from '../src/modules/admin/risk.rules.js';
 
 test('displayName/location: ตัดช่องว่าง จำกัดความยาว และว่างเป็น null', () => {
@@ -32,10 +32,3 @@ test('riskSignals: ระดับสัญญาณเสี่ยง', () => {
   assert.deepEqual(riskSignals({ ...base, isBanned: true, noConsent: true }).map((r) => r.code), ['BANNED', 'NO_CONSENT']);
 });
 
-test('avatar: รับเฉพาะรหัส p:<seed>:<hue>', () => {
-  assert.equal(cleanAvatar(undefined), undefined);
-  assert.equal(cleanAvatar(null), null);
-  assert.equal(cleanAvatar(''), null);
-  assert.equal(cleanAvatar('p:123:210'), 'p:123:210');
-  for (const bad of ['p:1:360', 'http://x/y.png', 'p:a:1', 'p:1234567:1', '<svg>']) assert.ok(cleanAvatar(bad)?.error, bad);
-});

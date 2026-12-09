@@ -176,3 +176,13 @@ test('อัปโหลดรูปประจำตัว: ต้องล็
   assert.equal(ok.headers.get('content-type'), 'image/webp');
   assert.match(ok.headers.get('cache-control'), /immutable/);
 });
+
+test('PATCH /auth/me แก้ avatar ไม่ได้ (เปลี่ยนได้ผ่านการอัปโหลดเท่านั้น)', async () => {
+  let data;
+  fakePrisma.user.update = async (args) => { data = args.data; return { ...users[1], ...args.data }; };
+  fakePrisma.user.findUnique = async () => users[1];
+  fakePrisma.user.findFirst = async () => null;
+  const res = await call('/api/auth/me', { method: 'PATCH', user: users[1], body: { bio: 'x', avatar: 'p:1:2', avatarGenerated: 'p:9:9' } });
+  assert.equal(res.status, 200);
+  assert.ok(!('avatar' in data) && !('avatarGenerated' in data), JSON.stringify(data));
+});
