@@ -157,7 +157,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--pr)}
 .sbar{margin-top:8px;display:flex;gap:3px}.sbar i{flex:1;height:6px;border-radius:3px;background:var(--bg3)}
 .danger>.h{color:var(--dg)}
 .dev{display:flex;gap:12px;align-items:center;padding:14px 22px}.dev+.dev{border-top:1px solid var(--ln)}.dev .ic{width:38px;height:38px;border-radius:50%;background:var(--bg2);display:grid;place-items:center;color:var(--mu)}
-.auth{display:grid;grid-template-columns:1fr 1fr;max-width:940px;margin:24px auto 0;overflow:hidden}.auth>.l{padding:44px;background:linear-gradient(160deg,var(--shade),var(--prs));display:grid;gap:14px;align-content:center}.auth>.l h1{font-size:34px;line-height:1.2;font-weight:300}.auth>.r{padding:44px;display:grid;gap:16px;align-content:center}
+.auth{display:grid;grid-template-columns:5fr 6fr;max-width:980px;margin:24px auto 0;overflow:hidden}.auth>.l{padding:44px;background:linear-gradient(160deg,var(--shade),var(--prs));display:grid;gap:14px;align-content:center}.auth>.l h1{font-size:34px;line-height:1.2;font-weight:300}.auth>.r{padding:44px;display:grid;gap:16px;align-content:center}
 .land{display:grid;gap:96px}
 #dock{position:fixed;right:max(20px,env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:45;width:min(500px,calc(100vw - 32px));background:var(--sf);border-radius:var(--r);box-shadow:var(--edge),var(--sh-cast);overflow:hidden}
 #dock .dr{display:flex;align-items:center;gap:12px;padding:12px 16px}#dock .t{flex:1;min-width:0}#dock .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}#dock .t span{font-size:13px;color:var(--mu)}#dock .tm{font:300 24px var(--disp);color:var(--pr);font-variant-numeric:tabular-nums}
@@ -211,3 +211,11 @@ footer.foot{border-top:1px solid var(--ln)}.fg{display:grid;grid-template-column
 .avgrid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;max-width:440px}.avgrid button{border:2px solid transparent;background:var(--sf);border-radius:14px;padding:4px;aspect-ratio:1;display:grid;place-items:center}.avgrid button .av{width:100%;height:100%}.avgrid button:hover{border-color:var(--ln2)}.avgrid button.on{border-color:var(--pr)}
 .avtools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.hues{display:flex;gap:6px}.hues button{width:26px;height:26px;border-radius:50%;border:2px solid var(--sf);box-shadow:0 0 0 1px var(--ln2)}.hues button.on{box-shadow:0 0 0 2px var(--pr)}
 @media (max-width:560px){.avgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* หน้า login/register รุ่นใหม่ */
+.auth>.r h2{font-size:26px;font-weight:500;margin:0}.auth .lk{color:var(--pr);font-weight:600}.auth .grow{flex:1}.acts2{display:flex;gap:10px}.acts2 .btn{min-height:48px}
+.alert{border:1px solid var(--dg);border-radius:var(--ri);padding:10px 12px;font-size:14px;color:var(--dg);background:color-mix(in srgb,var(--dg) 7%,var(--sf))}
+.okmark{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--ezt);display:grid}
+.steps{list-style:none;margin:0;padding:0;display:flex;gap:8px;flex-wrap:wrap;font-size:13px}.steps li{display:flex;align-items:center;gap:8px;color:var(--mu);padding:5px 12px 5px 6px;border-radius:99px;border:1px solid var(--ln)}.steps li span{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--ln);color:var(--ink2);font-size:12px;font-weight:600}.steps li.on{color:var(--ink);border-color:var(--pr)}.steps li.on span{background:var(--pr);color:#fff}.steps li.done span{background:var(--ez);color:#fff}
+.term{margin-top:10px;border-radius:var(--ri);background:#0f1b24;color:#cfe8f2;overflow:hidden;box-shadow:0 10px 30px -12px rgba(15,27,36,.5);max-width:360px}.term .tl{display:flex;gap:6px;padding:10px 12px;background:#16262f}.term .tl i{width:9px;height:9px;border-radius:50%;background:#34505d}.term pre{margin:0;padding:14px 16px;font:500 13px/1.8 var(--mono);white-space:pre-wrap}
+@media (max-width:960px){.auth>.l{padding:24px 24px 20px}.auth>.l h1{font-size:24px}.term{display:none}.auth>.r{padding:24px}}
