@@ -161,3 +161,18 @@ test('การเปิดดูข้อมูลผู้ใช้โดย�
   assert.equal(res.json.data.sharedIpUsers[0].username, 'twin');
   assert.ok(logs.some((l) => l.action === 'user.view' && l.targetId === '3'));
 });
+
+test('อัปโหลดรูปประจำตัว: ต้องล็อกอิน ชนิดไฟล์ต้องถูกต้อง และดูรูปไม่มีจริงได้ 404', async () => {
+  const put = (headers, user) => fetch(base + '/api/users/me/avatar', { method: 'PUT', headers: { ...headers, ...(user ? { authorization: `Bearer ${signAccessToken(user)}` } : {}) }, body: 'x' });
+  assert.equal((await put({ 'content-type': 'image/png' })).status, 401);
+  assert.equal((await put({ 'content-type': 'text/html' }, users[1])).status, 415);
+  assert.equal((await put({ 'content-type': 'image/png' }, users[1])).status, 400);
+  fakePrisma.avatarImage = { findUnique: async () => null };
+  assert.equal((await fetch(base + '/api/users/1/avatar')).status, 404);
+  assert.equal((await fetch(base + '/api/users/abc/avatar')).status, 404);
+  fakePrisma.avatarImage = { findUnique: async () => ({ data: Buffer.from('RIFFxxxx') }) };
+  const ok = await fetch(base + '/api/users/1/avatar');
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get('content-type'), 'image/webp');
+  assert.match(ok.headers.get('cache-control'), /immutable/);
+});

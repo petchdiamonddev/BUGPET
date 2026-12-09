@@ -23,7 +23,7 @@ function UserDrawer({ id, onClose, onChanged }) {
       {loading ? <Loading /> : error ? <ErrorBox error={error} retry={reload} /> : u && (
         <>
           <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
-            <Avatar name={u.username} avatar={u.avatar} size="lg" />
+            <Avatar name={u.username} avatar={u.avatar} id={u.id} size="lg" />
             <div>
               <b style={{ fontSize: 17 }}>{u.username}</b>{isMe && <span className="you" style={{ marginLeft: 6 }}>คุณ</span>}
               <div className="note">{u.email}</div>
@@ -171,7 +171,7 @@ export default function AdminUsers() {
                   {data.length ? data.map((u) => (
                     <tr key={u.id} className={sel[u.id] ? 'sel' : ''} style={{ cursor: 'pointer' }} onClick={() => setOpen(u.id)}>
                       <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`เลือก ${u.username}`} checked={!!sel[u.id]} onChange={() => setSel({ ...sel, [u.id]: !sel[u.id] })} /></td>
-                      <td><div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><Avatar name={u.username} avatar={u.avatar} size="sm" /><div style={{ lineHeight: 1.35 }}><b>{u.username}</b><div className="note">{u.email}</div></div></div></td>
+                      <td><div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><Avatar name={u.username} avatar={u.avatar} id={u.id} size="sm" /><div style={{ lineHeight: 1.35 }}><b>{u.username}</b><div className="note">{u.email}</div></div></div></td>
                       <td><Chip kind={u.role === 'ADMIN' ? 'pr' : 'nu'}>{u.role === 'ADMIN' ? 'ผู้ดูแล' : 'ผู้เล่น'}</Chip></td>
                       <td className="mono">{fmt(u.points)}</td>
                       <td className="mono">{u.solvesCount}</td>

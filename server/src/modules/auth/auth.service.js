@@ -11,6 +11,7 @@ import { evaluateRefresh, MAX_SESSIONS_PER_USER } from './session.rules.js';
 import { checkPassword } from '../../utils/password.js';
 import { AppError } from '../../utils/errors.js';
 import { levelFromPoints } from '../../utils/level.js';
+import { randomAvatar } from '../avatars/avatar.rules.js';
 import { TERMS_VERSION } from '../../config/legal.js';
 import { logger } from '../../config/logger.js';
 import { cleanAvatar, cleanDisplayName, cleanLocation, cleanWebsite } from './profile.rules.js';
@@ -118,6 +119,7 @@ class AuthService {
         username: cleanUsername,
         email: cleanEmail,
         password: hashedPassword,
+        avatar: randomAvatar(),
         termsAcceptedAt: new Date(),
         termsVersion: TERMS_VERSION,
         registeredIp: clip(ip, 64),
@@ -324,6 +326,9 @@ class AuthService {
     }
     const cleanName = cleanDisplayName(displayName);
     const cleanPlace = cleanLocation(location);
+
+    // เลือกลายใหม่หรือกลับไปใช้ลายอัตโนมัติ = เลิกใช้รูปที่อัปโหลดไว้ ลบรูปเก่าทิ้ง
+    if (cleanPic !== undefined) await prisma.avatarImage.deleteMany({ where: { userId } });
 
     const user = await prisma.user.update({
       where: { id: userId },

@@ -17,7 +17,15 @@ const hashOf = (str) => {
   }
   return h;
 };
-export function Avatar({ name = '?', avatar = null, size = '' }) {
+export function Avatar({ name = '?', avatar = null, id = null, size = '' }) {
+  // รูปที่ผู้ใช้อัปโหลด (avatar = img:<รหัส>) ใช้ได้เมื่อรู้ id ของผู้ใช้
+  if (id && /^img:\d+$/.test(avatar || '')) {
+    return (
+      <span className={`av ${size}`} aria-hidden="true">
+        <img src={`/api/users/${id}/avatar?v=${avatar.slice(4)}`} alt="" width="100%" height="100%" loading="lazy" style={{ objectFit: 'cover', display: 'block' }} />
+      </span>
+    );
+  }
   const pick = parseAvatar(avatar);
   const h = hashOf(pick ? `seed-${pick.seed}` : name);
   const hue = pick ? pick.hue : h % 360;

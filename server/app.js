@@ -13,6 +13,7 @@ import solvesRoutes from './src/modules/solves/solves.routes.js';
 import leaderboardRoutes from './src/modules/leaderboard/leaderboard.routes.js';
 import instancesRoutes from './src/modules/instances/instances.routes.js';
 import hintsRoutes from './src/modules/hints/hints.routes.js';
+import avatarRoutes from './src/modules/avatars/avatar.routes.js';
 import adminRoutes from './src/modules/admin/admin.routes.js';
 import { AppError } from './src/utils/errors.js';
 import { logger } from './src/config/logger.js';
@@ -85,6 +86,7 @@ app.get('/api/health', (req, res) => {
 
 // Mount Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/users', avatarRoutes);
 app.use('/api/labs', hintsRoutes);
 app.use('/api/labs', labsRoutes);
 app.use('/api/instances', instancesRoutes);

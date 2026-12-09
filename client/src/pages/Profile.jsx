@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, NavLink, Navigate, useParams } from 'react-router-dom';
-import { User, Pencil, Lock, ShieldCheck, Download, Monitor, Smartphone, Shuffle } from 'lucide-react';
+import { User, Pencil, Lock, ShieldCheck, Download, Monitor, Smartphone, Shuffle, Upload } from 'lucide-react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useFetch } from '../hooks.js';
@@ -48,18 +48,26 @@ const HUES = [210, 175, 140, 95, 45, 20, 350, 320, 280, 245];
 const rnd = () => Math.floor(Math.random() * 1_000_000);
 
 // เลือกรูปประจำตัว: เลือกลายจากตัวเลือกที่สุ่มให้ + เลือกสี หรือกลับไปใช้ลายตามชื่อผู้ใช้
-function AvatarPicker({ name, value, onChange }) {
+function AvatarPicker({ id, name, value, onChange, onUpload, uploading, error }) {
   const cur = parseAvatar(value);
+  const isImg = /^img:/.test(value || '');
+  const file = useRef(null);
   const [seeds, setSeeds] = useState(() => Array.from({ length: 8 }, rnd));
   const hue = cur ? cur.hue : 210;
   return (
     <fieldset className="avpick">
       <legend>รูปประจำตัว</legend>
       <div className="avtop">
-        <Avatar name={name} avatar={value} size="lg" />
+        <Avatar name={name} avatar={value} id={id} size="lg" />
         <div>
-          <b>{cur ? 'ลายที่คุณเลือก' : 'ลายอัตโนมัติจากชื่อผู้ใช้'}</b>
-          <p className="note">เลือกลายและสีที่ชอบ แล้วกด "บันทึกการเปลี่ยนแปลง" ด้านล่าง</p>
+          <b>{isImg ? 'รูปที่คุณอัปโหลด' : cur ? 'ลายที่ระบบสุ่มให้ / คุณเลือก' : 'ลายอัตโนมัติจากชื่อผู้ใช้'}</b>
+          <p className="note">อัปโหลดรูปของคุณเอง หรือเลือกลายและสีที่ชอบ แล้วกด "บันทึกการเปลี่ยนแปลง" ด้านล่าง</p>
+          <div style={{ marginTop: 8 }}>
+            <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onUpload(f); }} />
+            <button type="button" className="btn gh sm" disabled={uploading} onClick={() => file.current?.click()}><Upload size={14} />{uploading ? 'กำลังอัปโหลด…' : 'อัปโหลดรูป'}</button>
+          </div>
+          {error && <div className="err" role="alert">{error}</div>}
+          <p className="help">PNG, JPEG หรือ WebP ไม่เกิน 2 MB ระบบจะครอปเป็นสี่เหลี่ยมจัตุรัสและลบข้อมูลในไฟล์ (เช่น พิกัด GPS)</p>
         </div>
       </div>
       <div className="avgrid" role="radiogroup" aria-label="เลือกลาย">
@@ -79,7 +87,7 @@ function AvatarPicker({ name, value, onChange }) {
           ))}
         </div>
         <button type="button" className="btn gh sm" onClick={() => setSeeds(Array.from({ length: 8 }, rnd))}><Shuffle size={14} />สุ่มลายใหม่</button>
-        {cur && <button type="button" className="btn gh sm" onClick={() => onChange(null)}>ใช้ลายตามชื่อผู้ใช้</button>}
+        {(cur || isImg) && <button type="button" className="btn gh sm" onClick={() => onChange(null)}>ใช้ลายตามชื่อผู้ใช้</button>}
       </div>
     </fieldset>
   );
@@ -91,12 +99,26 @@ function Edit() {
   const [f, setF] = useState({ avatar: user.avatar || null, username: user.username, displayName: user.displayName || '', bio: user.bio || '', location: user.location || '', website: user.website || '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [up, setUp] = useState({ busy: false, error: '' });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  // อัปโหลดแล้วมีผลทันที (ไม่ต้องรอกดบันทึกฟอร์ม)
+  const upload = async (file) => {
+    if (file.size > 2 * 1024 * 1024) return setUp({ busy: false, error: 'ไฟล์ใหญ่เกิน 2 MB' });
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) return setUp({ busy: false, error: 'รองรับเฉพาะ PNG, JPEG และ WebP' });
+    setUp({ busy: true, error: '' });
+    try {
+      const r = await api('/users/me/avatar', { method: 'PUT', body: file });
+      patchUser({ avatar: r.data.avatar });
+      setF((x) => ({ ...x, avatar: r.data.avatar }));
+      toast('อัปโหลดรูปประจำตัวแล้ว');
+      setUp({ busy: false, error: '' });
+    } catch (e2) { setUp({ busy: false, error: e2.message }); }
+  };
   const save = async (e) => {
     e.preventDefault();
     setBusy(true); setErr('');
     try {
-      const r = await api('/auth/me', { method: 'PATCH', body: { avatar: f.avatar, username: f.username.trim(), displayName: f.displayName.trim() || null, bio: f.bio.trim() || null, location: f.location.trim() || null, website: f.website.trim() || null } });
+      const r = await api('/auth/me', { method: 'PATCH', body: { ...(/^img:/.test(f.avatar || '') ? {} : { avatar: f.avatar }), username: f.username.trim(), displayName: f.displayName.trim() || null, bio: f.bio.trim() || null, location: f.location.trim() || null, website: f.website.trim() || null } });
       const { bio, username, displayName, location, website, avatar } = r.data;
       patchUser({ bio, username, displayName, location, website, avatar });
       setF({ avatar: avatar || null, username, displayName: displayName || '', bio: bio || '', location: location || '', website: website || '' });
@@ -107,7 +129,7 @@ function Edit() {
     <form className="card" onSubmit={save}>
       <div className="h">แก้ไขโปรไฟล์<small>ข้อมูลส่วนนี้แสดงบนหน้าโปรไฟล์สาธารณะ</small></div>
       <div className="pad stack">
-        <AvatarPicker name={f.username || user.username} value={f.avatar} onChange={(avatar) => setF({ ...f, avatar })} />
+        <AvatarPicker id={user.id} name={f.username || user.username} value={f.avatar} onChange={(avatar) => setF({ ...f, avatar })} onUpload={upload} uploading={up.busy} error={up.error} />
         <div>
           <label className="l" htmlFor="pf-name">ชื่อที่แสดง</label>
           <input id="pf-name" className="in" value={f.displayName} onChange={set('displayName')} maxLength={40} placeholder="เช่น สมชาย ใจดี (ไม่บังคับ)" autoComplete="nickname" />
