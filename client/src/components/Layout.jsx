@@ -37,7 +37,7 @@ function Nav() {
           <>
             <span className="chip pr" title="คะแนนสะสม" style={{ padding: '4px 12px' }}>{fmt(user.points)} คะแนน</span>
             <button className="me" aria-expanded={open} aria-label="เมนูบัญชี" onClick={() => setOpen(!open)}>
-              <Avatar name={user.username} />
+              <Avatar name={user.username} avatar={user.avatar} />
             </button>
             <div className={`menu${open ? ' open' : ''}`}>
               <div style={{ padding: '8px 10px' }}><b>{user.username}</b><div className="note">{user.email}</div></div>

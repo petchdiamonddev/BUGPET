@@ -7,7 +7,7 @@ export default function ProfileHeader({ p, children }) {
   const host = (() => { try { return new URL(p.website).host; } catch { return p.website; } })();
   return (
     <div className="ph prof">
-      <Avatar name={p.username} size="lg" />
+      <Avatar name={p.username} avatar={p.avatar} size="lg" />
       <div className="who">
         <h1>{p.displayName || p.username}</h1>
         {p.displayName && <div className="handle">@{p.username}</div>}

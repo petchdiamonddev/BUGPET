@@ -1,7 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
 import { useFetch } from '../hooks.js';
 import ProfileHeader from '../components/ProfileHeader.jsx';
-import Heatmap from '../components/Heatmap.jsx';
 import { DiffChip, BadgeIcon, LevelBar, tierClass, Loading, ErrorBox } from '../components/ui.jsx';
 import { fmt, ago } from '../util.js';
 
@@ -23,10 +22,6 @@ export default function Player() {
         <div className="card kpi"><span>เหรียญ</span><b>{p.badgesCount}</b></div>
       </div>
       <section className="card pad"><LevelBar level={p.level} /></section>
-      <section className="card" style={{ marginTop: 16 }}>
-        <div className="h">กิจกรรมในรอบ 1 ปี</div>
-        <div className="pad"><Heatmap calendar={p.calendar} /></div>
-      </section>
       <section className="card" style={{ marginTop: 16 }}>
         <div className="h">ด่านที่ผ่านล่าสุด</div>
         {p.recentSolves.length ? p.recentSolves.map((s) => (

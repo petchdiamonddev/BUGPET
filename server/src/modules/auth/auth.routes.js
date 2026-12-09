@@ -19,6 +19,7 @@ const updateProfileSchema = {
     displayName: z.string().max(80).nullable().optional(),
     location: z.string().max(120).nullable().optional(),
     website: z.string().max(300).nullable().optional(),
+    avatar: z.string().max(30).nullable().optional(),
   }),
 };
 

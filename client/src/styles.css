@@ -200,12 +200,14 @@ footer.foot{border-top:1px solid var(--ln)}.fg{display:grid;grid-template-column
 
 /* โปรไฟล์แบบ GitHub */
 .ph.prof{display:flex;flex-wrap:nowrap;justify-content:flex-start;gap:20px;align-items:flex-start}.prof .who{min-width:0}.prof .who h1{margin:0}.prof .handle{color:var(--mu);font-size:18px;font-weight:300;margin-top:2px}.prof .bio{margin:10px 0 0;color:var(--ink2);max-width:60ch;overflow-wrap:anywhere}.prof .meta{list-style:none;padding:0;margin:12px 0 0;display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--mu);font-size:14px}.prof .meta li{display:flex;gap:6px;align-items:center}.prof .meta a{color:var(--pr);overflow-wrap:anywhere}
-.heat .hscroll{overflow-x:auto;padding-bottom:6px}.heat .hm,.heat .hg{display:grid;grid-auto-flow:column;grid-auto-columns:13px;gap:3px;width:max-content}.heat .hm{font-size:11px;color:var(--mu);height:16px;margin-bottom:3px}.heat .hm span{white-space:nowrap;overflow:visible;width:13px}
-.heat .hw{display:grid;grid-template-rows:repeat(7,13px);gap:3px}.heat i{display:block;width:13px;height:13px;border-radius:3px;background:var(--ln)}.heat i.x{background:none}.heat i.l1{background:color-mix(in srgb,var(--te) 30%,var(--sf))}.heat i.l2{background:color-mix(in srgb,var(--te) 55%,var(--sf))}.heat i.l3{background:color-mix(in srgb,var(--te) 80%,var(--sf))}.heat i.l4{background:var(--ezt)}
-.heat .hf{display:flex;justify-content:space-between;gap:10px 20px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--mu)}.heat .hf b{color:var(--ink)}.heat .lg{display:inline-flex;gap:3px;align-items:center}.heat .lg i{width:11px;height:11px}
 @media (max-width:560px){.ph.prof{flex-direction:column}}
 
 /* สัญญาณเสี่ยงในหน้าแอดมิน */
 .risk{display:flex;gap:9px;align-items:flex-start;padding:9px 12px;border-radius:var(--ri);font-size:13px;line-height:1.5;border:1px solid var(--ln);background:var(--shade);color:var(--ink2)}.risk svg{flex:none;margin-top:2px}.risk.high{border-color:var(--dg);color:var(--dg)}.risk.medium{border-color:var(--md)}.risk.medium svg{color:var(--md)}
 .legal .tw{overflow-x:auto}.legal table{min-width:560px}.legal{min-width:0}
-.heat .hscroll>div{min-width:720px}.heat .hm,.heat .hg{width:100%;grid-auto-columns:minmax(0,1fr)}.heat .hw{grid-template-rows:none;grid-auto-rows:auto}.heat i{width:auto;height:auto;aspect-ratio:1}.heat .lg i{width:11px;height:11px;aspect-ratio:auto}
+
+/* ตัวเลือกรูปประจำตัว */
+.avpick{border:0;padding:0;margin:0;display:grid;gap:12px;min-width:0}.avpick legend{font-weight:500;font-size:14px;color:var(--ink2);padding:0;margin-bottom:6px}.avtop{display:flex;gap:14px;align-items:center}
+.avgrid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;max-width:440px}.avgrid button{border:2px solid transparent;background:var(--sf);border-radius:14px;padding:4px;aspect-ratio:1;display:grid;place-items:center}.avgrid button .av{width:100%;height:100%}.avgrid button:hover{border-color:var(--ln2)}.avgrid button.on{border-color:var(--pr)}
+.avtools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.hues{display:flex;gap:6px}.hues button{width:26px;height:26px;border-radius:50%;border:2px solid var(--sf);box-shadow:0 0 0 1px var(--ln2)}.hues button.on{box-shadow:0 0 0 2px var(--pr)}
+@media (max-width:560px){.avgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}

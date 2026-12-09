@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import { Link, NavLink, Navigate, useParams } from 'react-router-dom';
-import { User, Pencil, Lock, ShieldCheck, Download, Monitor, Smartphone } from 'lucide-react';
+import { User, Pencil, Lock, ShieldCheck, Download, Monitor, Smartphone, Shuffle } from 'lucide-react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useFetch } from '../hooks.js';
 import ProfileHeader from '../components/ProfileHeader.jsx';
-import Heatmap from '../components/Heatmap.jsx';
 import { PwField, PwMeter } from '../components/PwField.jsx';
 import { TERMS_VERSION } from '../legal.js';
 import { deviceName } from '../device.js';
-import { Avatar, DiffChip, BadgeIcon, LevelBar, tierClass, Loading, ErrorBox, useToast } from '../components/ui.jsx';
+import { Avatar, parseAvatar, DiffChip, BadgeIcon, LevelBar, tierClass, Loading, ErrorBox, useToast } from '../components/ui.jsx';
 import { fmt, ago, dateTh } from '../util.js';
 
 function Overview() {
@@ -26,10 +25,6 @@ function Overview() {
         <div className="card kpi"><span>ความคืบหน้า</span><b>{p.progress}%</b></div>
       </div>
       <section className="card pad"><LevelBar level={p.level ?? user.level} /></section>
-      <section className="card">
-        <div className="h">กิจกรรมในรอบ 1 ปี<small>นับจากด่านที่ผ่าน (เวลาไทย)</small></div>
-        <div className="pad"><Heatmap calendar={p.calendar} /></div>
-      </section>
       <section className="card">
         <div className="h">ด่านที่ผ่านล่าสุด</div>
         {p.recentSolves.length ? p.recentSolves.map((s) => (
@@ -49,10 +44,51 @@ function Overview() {
   );
 }
 
+const HUES = [210, 175, 140, 95, 45, 20, 350, 320, 280, 245];
+const rnd = () => Math.floor(Math.random() * 1_000_000);
+
+// เลือกรูปประจำตัว: เลือกลายจากตัวเลือกที่สุ่มให้ + เลือกสี หรือกลับไปใช้ลายตามชื่อผู้ใช้
+function AvatarPicker({ name, value, onChange }) {
+  const cur = parseAvatar(value);
+  const [seeds, setSeeds] = useState(() => Array.from({ length: 8 }, rnd));
+  const hue = cur ? cur.hue : 210;
+  return (
+    <fieldset className="avpick">
+      <legend>รูปประจำตัว</legend>
+      <div className="avtop">
+        <Avatar name={name} avatar={value} size="lg" />
+        <div>
+          <b>{cur ? 'ลายที่คุณเลือก' : 'ลายอัตโนมัติจากชื่อผู้ใช้'}</b>
+          <p className="note">เลือกลายและสีที่ชอบ แล้วกด "บันทึกการเปลี่ยนแปลง" ด้านล่าง</p>
+        </div>
+      </div>
+      <div className="avgrid" role="radiogroup" aria-label="เลือกลาย">
+        {seeds.map((sd) => {
+          const code = `p:${sd}:${hue}`;
+          return (
+            <button key={sd} type="button" role="radio" aria-checked={cur?.seed === sd} className={cur?.seed === sd ? 'on' : ''} onClick={() => onChange(code)} aria-label={`ลายที่ ${sd}`}>
+              <Avatar name={name} avatar={code} />
+            </button>
+          );
+        })}
+      </div>
+      <div className="avtools">
+        <div className="hues" role="radiogroup" aria-label="เลือกสี">
+          {HUES.map((h) => (
+            <button key={h} type="button" role="radio" aria-checked={cur?.hue === h} className={cur?.hue === h ? 'on' : ''} style={{ background: `hsl(${h} 42% 40%)` }} onClick={() => onChange(`p:${cur ? cur.seed : seeds[0]}:${h}`)} aria-label={`สี ${h}`} />
+          ))}
+        </div>
+        <button type="button" className="btn gh sm" onClick={() => setSeeds(Array.from({ length: 8 }, rnd))}><Shuffle size={14} />สุ่มลายใหม่</button>
+        {cur && <button type="button" className="btn gh sm" onClick={() => onChange(null)}>ใช้ลายตามชื่อผู้ใช้</button>}
+      </div>
+    </fieldset>
+  );
+}
+
 function Edit() {
   const { user, patchUser } = useAuth();
   const { toast } = useToast();
-  const [f, setF] = useState({ username: user.username, displayName: user.displayName || '', bio: user.bio || '', location: user.location || '', website: user.website || '' });
+  const [f, setF] = useState({ avatar: user.avatar || null, username: user.username, displayName: user.displayName || '', bio: user.bio || '', location: user.location || '', website: user.website || '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -60,10 +96,10 @@ function Edit() {
     e.preventDefault();
     setBusy(true); setErr('');
     try {
-      const r = await api('/auth/me', { method: 'PATCH', body: { username: f.username.trim(), displayName: f.displayName.trim() || null, bio: f.bio.trim() || null, location: f.location.trim() || null, website: f.website.trim() || null } });
-      const { bio, username, displayName, location, website } = r.data;
-      patchUser({ bio, username, displayName, location, website });
-      setF({ username, displayName: displayName || '', bio: bio || '', location: location || '', website: website || '' });
+      const r = await api('/auth/me', { method: 'PATCH', body: { avatar: f.avatar, username: f.username.trim(), displayName: f.displayName.trim() || null, bio: f.bio.trim() || null, location: f.location.trim() || null, website: f.website.trim() || null } });
+      const { bio, username, displayName, location, website, avatar } = r.data;
+      patchUser({ bio, username, displayName, location, website, avatar });
+      setF({ avatar: avatar || null, username, displayName: displayName || '', bio: bio || '', location: location || '', website: website || '' });
       toast('บันทึกโปรไฟล์แล้ว');
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
   };
@@ -71,10 +107,7 @@ function Edit() {
     <form className="card" onSubmit={save}>
       <div className="h">แก้ไขโปรไฟล์<small>ข้อมูลส่วนนี้แสดงบนหน้าโปรไฟล์สาธารณะ</small></div>
       <div className="pad stack">
-        <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
-          <Avatar name={f.username || user.username} size="lg" />
-          <div><b>รูปประจำตัว</b><p className="note">สร้างอัตโนมัติจากชื่อผู้ใช้ ชื่อเดิมจะได้ลายเดิมเสมอ</p></div>
-        </div>
+        <AvatarPicker name={f.username || user.username} value={f.avatar} onChange={(avatar) => setF({ ...f, avatar })} />
         <div>
           <label className="l" htmlFor="pf-name">ชื่อที่แสดง</label>
           <input id="pf-name" className="in" value={f.displayName} onChange={set('displayName')} maxLength={40} placeholder="เช่น สมชาย ใจดี (ไม่บังคับ)" autoComplete="nickname" />

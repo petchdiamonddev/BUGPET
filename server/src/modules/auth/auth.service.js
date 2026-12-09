@@ -13,7 +13,7 @@ import { AppError } from '../../utils/errors.js';
 import { levelFromPoints } from '../../utils/level.js';
 import { TERMS_VERSION } from '../../config/legal.js';
 import { logger } from '../../config/logger.js';
-import { cleanDisplayName, cleanLocation, cleanWebsite } from './profile.rules.js';
+import { cleanAvatar, cleanDisplayName, cleanLocation, cleanWebsite } from './profile.rules.js';
 
 const USERNAME_REGEX = /^[a-zA-Z0-9_.-]{3,24}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -298,7 +298,7 @@ class AuthService {
     return safeUser(user);
   }
 
-  async updateProfile(userId, { bio, username, displayName, location, website }) {
+  async updateProfile(userId, { bio, username, displayName, location, website, avatar }) {
     const cleanBio = bio !== undefined ? (bio ? String(bio).slice(0, 280) : null) : undefined;
 
     let cleanUsername;
@@ -318,6 +318,10 @@ class AuthService {
     if (cleanSite && typeof cleanSite === 'object') {
       throw new AppError(400, 'VALIDATION_ERROR', cleanSite.error);
     }
+    const cleanPic = cleanAvatar(avatar);
+    if (cleanPic && typeof cleanPic === 'object') {
+      throw new AppError(400, 'VALIDATION_ERROR', cleanPic.error);
+    }
     const cleanName = cleanDisplayName(displayName);
     const cleanPlace = cleanLocation(location);
 
@@ -329,6 +333,7 @@ class AuthService {
         ...(cleanName !== undefined ? { displayName: cleanName } : {}),
         ...(cleanPlace !== undefined ? { location: cleanPlace } : {}),
         ...(cleanSite !== undefined ? { website: cleanSite } : {}),
+        ...(cleanPic !== undefined ? { avatar: cleanPic } : {}),
       },
     });
     return safeUser(user);
@@ -403,7 +408,7 @@ class AuthService {
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: {
-        id: true, username: true, email: true, role: true, points: true, bio: true, displayName: true,
+        id: true, username: true, email: true, role: true, points: true, bio: true, displayName: true, avatar: true,
         location: true, website: true, createdAt: true, lastLoginAt: true, termsAcceptedAt: true, termsVersion: true,
         registeredIp: true, lastLoginIp: true,
         solves: { select: { solvedAt: true, hintsUsed: true, lab: { select: { id: true, title: true } } } },

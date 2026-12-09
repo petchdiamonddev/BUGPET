@@ -32,7 +32,8 @@ model User {
   role         ROLE          @default(USER)
   points       Int           @default(0)
   bio          String?
-  avatarColor  String?
+  // ลายรูปประจำตัวที่ผู้ใช้เลือก รูปแบบ p:<seed>:<hue> (ว่าง = สร้างจากชื่อผู้ใช้)
+  avatar       String?
   // ข้อมูลโปรไฟล์สาธารณะ (ผู้ใช้เลือกกรอกเอง)
   displayName  String?
   location     String?

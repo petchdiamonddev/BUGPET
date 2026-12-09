@@ -3,13 +3,24 @@ import { Link } from 'react-router-dom';
 import { Check, Droplet, Bug, Terminal, Crown, Skull, Layers, Flame, Award, Lock, X } from 'lucide-react';
 import { DIFF, DIFF_TH, fmt } from '../util.js';
 
-// ปกผู้ใช้แบบสุ่มจากชื่อ (ลายพิกเซลสมมาตรเหมือน GitHub) ชื่อเดิมได้ลายเดิมเสมอ
-export function Avatar({ name = '?', size = '' }) {
+// รูปประจำตัวลายพิกเซลสมมาตรเหมือน GitHub: ปกติสร้างจากชื่อผู้ใช้ (ชื่อเดิมได้ลายเดิมเสมอ)
+// ถ้าผู้ใช้เลือกเอง avatar = "p:<seed>:<hue>" ใช้ seed และสีที่เลือกแทน
+export const parseAvatar = (avatar) => {
+  const m = /^p:(\d+):(\d+)$/.exec(avatar || '');
+  return m ? { seed: Number(m[1]), hue: Number(m[2]) } : null;
+};
+const hashOf = (str) => {
   let h = 2166136261;
-  for (const ch of name) {
+  for (const ch of str) {
     h ^= ch.charCodeAt(0);
     h = Math.imul(h, 16777619) >>> 0;
   }
+  return h;
+};
+export function Avatar({ name = '?', avatar = null, size = '' }) {
+  const pick = parseAvatar(avatar);
+  const h = hashOf(pick ? `seed-${pick.seed}` : name);
+  const hue = pick ? pick.hue : h % 360;
   const cells = [];
   for (let y = 0; y < 5; y++)
     for (let x = 0; x < 3; x++)
@@ -21,7 +32,7 @@ export function Avatar({ name = '?', size = '' }) {
     <span className={`av ${size}`} aria-hidden="true">
       <svg viewBox="-1 -1 7 7" width="100%" height="100%">
         {cells.map(([x, y]) => (
-          <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill={`hsl(${h % 360} 42% 40%)`} />
+          <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill={`hsl(${hue} 42% 40%)`} />
         ))}
       </svg>
     </span>
