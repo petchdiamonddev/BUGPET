@@ -34,7 +34,7 @@ router.put(
 // ดูรูปของผู้ใช้ (สาธารณะ เหมือนหน้าโปรไฟล์) URL มี ?v=<รหัสรูป> จึงแคชได้ยาว
 router.get('/:id/avatar', async (req, res) => {
   const id = Number(req.params.id);
-  const img = Number.isInteger(id) && id > 0 ? await avatarService.get(id) : null;
+  const img = Number.isInteger(id) && id > 0 && id <= 2147483647 ? await avatarService.get(id) : null;
   if (!img) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'ไม่พบรูป' });
   res.set({
     'Content-Type': 'image/webp',

@@ -48,7 +48,7 @@ const HUES = [210, 175, 140, 95, 45, 20, 350, 320, 280, 245];
 const rnd = () => Math.floor(Math.random() * 1_000_000);
 
 // เลือกรูปประจำตัว: เลือกลายจากตัวเลือกที่สุ่มให้ + เลือกสี หรือกลับไปใช้ลายตามชื่อผู้ใช้
-function AvatarPicker({ id, name, value, onChange, onUpload, uploading, error }) {
+function AvatarPicker({ id, name, value, onChange, onPick, pendingUrl, onCancelPending, error }) {
   const cur = parseAvatar(value);
   const isImg = /^img:/.test(value || '');
   const file = useRef(null);
@@ -58,13 +58,16 @@ function AvatarPicker({ id, name, value, onChange, onUpload, uploading, error })
     <fieldset className="avpick">
       <legend>รูปประจำตัว</legend>
       <div className="avtop">
-        <Avatar name={name} avatar={value} id={id} size="lg" />
+        {pendingUrl
+          ? <span className="av lg"><img src={pendingUrl} alt="ตัวอย่างรูปที่เลือก" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /></span>
+          : <Avatar name={name} avatar={value} id={id} size="lg" />}
         <div>
-          <b>{isImg ? 'รูปที่คุณอัปโหลด' : cur ? 'ลายที่ระบบสุ่มให้ / คุณเลือก' : 'ลายอัตโนมัติจากชื่อผู้ใช้'}</b>
-          <p className="note">อัปโหลดรูปของคุณเอง หรือเลือกลายและสีที่ชอบ แล้วกด "บันทึกการเปลี่ยนแปลง" ด้านล่าง</p>
+          <b>{pendingUrl ? 'รูปที่เลือก (ยังไม่ได้บันทึก)' : isImg ? 'รูปที่คุณอัปโหลด' : cur ? 'ลายที่ระบบสุ่มให้ / คุณเลือก' : 'ลายอัตโนมัติจากชื่อผู้ใช้'}</b>
+          <p className="note">เลือกรูปของคุณเอง หรือเลือกลายและสีที่ชอบ การเปลี่ยนแปลงจะมีผลเมื่อกด "บันทึกการเปลี่ยนแปลง" ด้านล่างเท่านั้น</p>
           <div style={{ marginTop: 8 }}>
-            <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onUpload(f); }} />
-            <button type="button" className="btn gh sm" disabled={uploading} onClick={() => file.current?.click()}><Upload size={14} />{uploading ? 'กำลังอัปโหลด…' : 'อัปโหลดรูป'}</button>
+            <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onPick(f); }} />
+            <button type="button" className="btn gh sm" onClick={() => file.current?.click()}><Upload size={14} />เลือกรูป</button>
+            {pendingUrl && <button type="button" className="btn gh sm" style={{ marginLeft: 8 }} onClick={onCancelPending}>ยกเลิกรูปที่เลือก</button>}
           </div>
           {error && <div className="err" role="alert">{error}</div>}
           <p className="help">PNG, JPEG หรือ WebP ไม่เกิน 2 MB ระบบจะครอปเป็นสี่เหลี่ยมจัตุรัสและลบข้อมูลในไฟล์ (เช่น พิกัด GPS)</p>
@@ -99,28 +102,30 @@ function Edit() {
   const [f, setF] = useState({ avatar: user.avatar || null, username: user.username, displayName: user.displayName || '', bio: user.bio || '', location: user.location || '', website: user.website || '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [up, setUp] = useState({ busy: false, error: '' });
+  const [pending, setPending] = useState(null); // รูปที่เลือกไว้แต่ยังไม่ได้บันทึก { file, url }
+  const [picErr, setPicErr] = useState('');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  // อัปโหลดแล้วมีผลทันที (ไม่ต้องรอกดบันทึกฟอร์ม)
-  const upload = async (file) => {
-    if (file.size > 2 * 1024 * 1024) return setUp({ busy: false, error: 'ไฟล์ใหญ่เกิน 2 MB' });
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) return setUp({ busy: false, error: 'รองรับเฉพาะ PNG, JPEG และ WebP' });
-    setUp({ busy: true, error: '' });
-    try {
-      const r = await api('/users/me/avatar', { method: 'PUT', body: file });
-      patchUser({ avatar: r.data.avatar });
-      setF((x) => ({ ...x, avatar: r.data.avatar }));
-      toast('อัปโหลดรูปประจำตัวแล้ว');
-      setUp({ busy: false, error: '' });
-    } catch (e2) { setUp({ busy: false, error: e2.message }); }
+  const dirty = !!pending || f.avatar !== (user.avatar || null) || f.username !== user.username || f.displayName !== (user.displayName || '') || f.bio !== (user.bio || '') || f.location !== (user.location || '') || f.website !== (user.website || '');
+  const clearPending = () => setPending((p) => { if (p) URL.revokeObjectURL(p.url); return null; });
+  // เลือกไฟล์แค่ตรวจเบื้องต้นและแสดงตัวอย่าง ยังไม่ส่งขึ้นเซิร์ฟเวอร์จนกว่าจะกดบันทึก
+  const pick = (file) => {
+    if (file.size > 2 * 1024 * 1024) return setPicErr('ไฟล์ใหญ่เกิน 2 MB');
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) return setPicErr('รองรับเฉพาะ PNG, JPEG และ WebP');
+    setPicErr('');
+    setPending((p) => { if (p) URL.revokeObjectURL(p.url); return { file, url: URL.createObjectURL(file) }; });
   };
+  const choose = (avatar) => { clearPending(); setPicErr(''); setF({ ...f, avatar }); };
   const save = async (e) => {
     e.preventDefault();
     setBusy(true); setErr('');
     try {
-      const r = await api('/auth/me', { method: 'PATCH', body: { ...(/^img:/.test(f.avatar || '') ? {} : { avatar: f.avatar }), username: f.username.trim(), displayName: f.displayName.trim() || null, bio: f.bio.trim() || null, location: f.location.trim() || null, website: f.website.trim() || null } });
-      const { bio, username, displayName, location, website, avatar } = r.data;
+      let uploaded = null;
+      if (pending) uploaded = (await api('/users/me/avatar', { method: 'PUT', body: pending.file })).data.avatar;
+      const r = await api('/auth/me', { method: 'PATCH', body: { ...(pending || /^img:/.test(f.avatar || '') ? {} : { avatar: f.avatar }), username: f.username.trim(), displayName: f.displayName.trim() || null, bio: f.bio.trim() || null, location: f.location.trim() || null, website: f.website.trim() || null } });
+      const { bio, username, displayName, location, website } = r.data;
+      const avatar = uploaded ?? r.data.avatar;
       patchUser({ bio, username, displayName, location, website, avatar });
+      clearPending();
       setF({ avatar: avatar || null, username, displayName: displayName || '', bio: bio || '', location: location || '', website: website || '' });
       toast('บันทึกโปรไฟล์แล้ว');
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
@@ -129,7 +134,7 @@ function Edit() {
     <form className="card" onSubmit={save}>
       <div className="h">แก้ไขโปรไฟล์<small>ข้อมูลส่วนนี้แสดงบนหน้าโปรไฟล์สาธารณะ</small></div>
       <div className="pad stack">
-        <AvatarPicker id={user.id} name={f.username || user.username} value={f.avatar} onChange={(avatar) => setF({ ...f, avatar })} onUpload={upload} uploading={up.busy} error={up.error} />
+        <AvatarPicker id={user.id} name={f.username || user.username} value={f.avatar} onChange={choose} onPick={pick} pendingUrl={pending?.url} onCancelPending={clearPending} error={picErr} />
         <div>
           <label className="l" htmlFor="pf-name">ชื่อที่แสดง</label>
           <input id="pf-name" className="in" value={f.displayName} onChange={set('displayName')} maxLength={40} placeholder="เช่น สมชาย ใจดี (ไม่บังคับ)" autoComplete="nickname" />
@@ -157,7 +162,10 @@ function Edit() {
         </div>
         <p className="note">ที่อยู่และเว็บไซต์เป็นข้อมูลที่ไม่บังคับ ควรใส่เฉพาะที่คุณยินดีให้ทุกคนเห็น เว้นว่างเพื่อลบออกได้เสมอ</p>
         {err && <div className="err" role="alert">{err}</div>}
-        <div><button className="btn pr" disabled={busy}>{busy ? 'กำลังบันทึก…' : 'บันทึกการเปลี่ยนแปลง'}</button></div>
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+          <button className="btn pr" disabled={busy}>{busy ? 'กำลังบันทึก…' : 'บันทึกการเปลี่ยนแปลง'}</button>
+          {dirty && !busy && <span className="note" role="status">มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก</span>}
+        </div>
       </div>
     </form>
   );

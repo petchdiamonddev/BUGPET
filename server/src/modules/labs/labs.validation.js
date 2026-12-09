@@ -47,7 +47,7 @@ export const createLabSchema = {
 
 export const updateLabSchema = {
   params: z.object({
-    id: z.coerce.number().int().positive('Lab id ไม่ถูกต้อง'),
+    id: z.coerce.number().int().positive('Lab id ไม่ถูกต้อง').max(2147483647, 'ค่าไม่ถูกต้อง'),
   }),
   body: labBodySchema.partial().refine((data) => Object.keys(data).length > 0, {
     message: 'ไม่มีข้อมูลที่ต้องการอัปเดต',
@@ -56,7 +56,7 @@ export const updateLabSchema = {
 
 export const labIdParamSchema = {
   params: z.object({
-    id: z.coerce.number().int().positive('Lab id ไม่ถูกต้อง'),
+    id: z.coerce.number().int().positive('Lab id ไม่ถูกต้อง').max(2147483647, 'ค่าไม่ถูกต้อง'),
   }),
 };
 
@@ -80,7 +80,7 @@ export const adminListLabsQuerySchema = {
 
 export const submitFlagSchema = {
   params: z.object({
-    labId: z.coerce.number().int().positive('Lab id ไม่ถูกต้อง'),
+    labId: z.coerce.number().int().positive('Lab id ไม่ถูกต้อง').max(2147483647, 'ค่าไม่ถูกต้อง'),
   }),
   body: z.object({
     flag: z.string().trim().min(1, 'กรุณาระบุ Flag').max(255, 'Flag ยาวเกินไป'),

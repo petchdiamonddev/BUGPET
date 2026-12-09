@@ -25,6 +25,9 @@ const safeUser = (user) => {
   return { ...safe, level: levelFromPoints(user.points) };
 };
 
+// แฮช bcrypt (cost 12) ของค่าสุ่ม ใช้เฉพาะเทียบเวลาเมื่อไม่พบผู้ใช้
+const DUMMY_HASH = bcrypt.hashSync(crypto.randomUUID(), 12);
+
 const clip = (v, n) => (v ? String(v).slice(0, n) : null);
 
 // บันทึกประวัติเข้าสู่ระบบ ถ้าบันทึกไม่ได้ต้องไม่ทำให้การล็อกอินล้ม
@@ -146,6 +149,8 @@ class AuthService {
 
     // ป้องกัน User Enumeration Attack โดยใช้ข้อความเดียวกันเสมอ
     if (!user) {
+      // เทียบกับแฮชหลอกให้ใช้เวลาเท่ากับกรณีรหัสผ่านผิด ไม่งั้นเวลาตอบจะบอกได้ว่าชื่อนี้มีอยู่จริงไหม
+      await bcrypt.compare(String(password), DUMMY_HASH);
       await recordLogin({ identifier: cleanIdentifier, success: false, reason: 'UNKNOWN_USER', ip, userAgent });
       throw new AppError(401, 'INVALID_CREDENTIALS', 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
     }

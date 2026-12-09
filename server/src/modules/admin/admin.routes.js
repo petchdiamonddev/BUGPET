@@ -79,7 +79,7 @@ router.get('/users', validate(userQuerySchema), (req, res) =>
 router.patch(
   '/users/:id',
   validate({
-    params: z.object({ id: z.coerce.number().int().positive('ผู้ใช้ไม่ถูกต้อง') }),
+    params: z.object({ id: z.coerce.number().int().positive('ผู้ใช้ไม่ถูกต้อง').max(2147483647, 'ค่าไม่ถูกต้อง') }),
     body: z.object({
       role: z.enum(['ADMIN', 'USER']).optional(),
       isBanned: z.boolean().optional(),
@@ -88,8 +88,8 @@ router.patch(
   (req, res) => adminController.updateUser(req, res)
 );
 
-const userIdParam = z.coerce.number().int().positive('ผู้ใช้ไม่ถูกต้อง');
-const labIdParam = z.coerce.number().int().positive('Lab id ไม่ถูกต้อง');
+const userIdParam = z.coerce.number().int().positive('ผู้ใช้ไม่ถูกต้อง').max(2147483647, 'ค่าไม่ถูกต้อง');
+const labIdParam = z.coerce.number().int().positive('Lab id ไม่ถูกต้อง').max(2147483647, 'ค่าไม่ถูกต้อง');
 
 router.get('/users/:id', validate({ params: z.object({ id: userIdParam }) }), (req, res) =>
   adminController.getUser(req, res)

@@ -105,3 +105,8 @@ migration ชุดเก่าสร้างไม่ครบ (ขาดต�
 - หน้า `/terms` `/privacy` `/cookies` `/rules` เป็นเอกสารตัวอย่างสำหรับโครงงาน ต้องแก้ข้อมูลผู้ให้บริการใน `client/src/legal.js` และให้ผู้เชี่ยวชาญตรวจก่อนใช้งานจริง
 - ต้องรัน migration `20261209000000_profile_security_consent` (`npx prisma migrate deploy`)
 - รูปประจำตัว: ผู้ใช้ใหม่ถูกสุ่มลายให้ตอนสมัคร เปลี่ยนเป็นลาย/สีอื่นหรืออัปโหลดรูปเองได้ (PNG/JPEG/WebP ไม่เกิน 2 MB, ย่อเป็น webp 256x256 ด้วย `sharp` และตัด metadata, เก็บใน DB ตาราง `AvatarImage`) ต้องรัน migration `20261209010000_user_avatar` และ `20261209020000_avatar_image`
+
+## ชุดทดสอบความปลอดภัย
+
+- `cd server && npm test` — unit/http test (mock DB)
+- `cd server && npm run test:security` — ยิงเข้า server จริง 137 ข้อ (JWT ปลอม, refresh reuse, IDOR, mass assignment, SQLi/XSS, อัปโหลดไฟล์อันตราย/decompression bomb, rate limit, แบนบัญชี ฯลฯ) ใช้กับ DB ทดสอบเท่านั้น และควรรีสตาร์ท server ก่อนรันทุกครั้ง (ใช้เวลา ~1.5 นาที)

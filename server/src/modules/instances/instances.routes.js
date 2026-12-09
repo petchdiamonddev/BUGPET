@@ -8,7 +8,7 @@ import { instancesService } from './instances.service.js';
 const router = Router();
 router.use(authenticate, apiLimiter);
 
-router.post('/start/:labId', validate({ params: z.object({ labId: z.coerce.number().int().positive('Lab id ไม่ถูกต้อง') }) }), async (req, res) => {
+router.post('/start/:labId', validate({ params: z.object({ labId: z.coerce.number().int().positive('Lab id ไม่ถูกต้อง').max(2147483647, 'ค่าไม่ถูกต้อง') }) }), async (req, res) => {
   const data = await instancesService.start(req.user, req.params.labId);
   res.status(201).json({ success: true, message: 'เริ่มด่านแล้ว', data });
 });
