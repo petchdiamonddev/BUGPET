@@ -6,6 +6,7 @@ import { notFound, badRequest } from '../../utils/errors.js';
 import { checkPassword } from '../../utils/password.js';
 import { recalcUserPoints } from '../../utils/points.js';
 import { audit } from '../audit/audit.service.js';
+import { riskSignals, FAST_SOLVE_SECONDS } from './risk.rules.js';
 
 const ADMIN_PROTECTED_MESSAGE = 'บัญชี ADMIN ต้องลดสิทธิ์เป็น USER ก่อนจึงจะทำรายการนี้ได้';
 
@@ -60,6 +61,10 @@ class AdminController {
           points: true,
           isBanned: true,
           lastLoginAt: true,
+          lastLoginIp: true,
+          failedLogins: true,
+          termsAcceptedAt: true,
+          avatar: true,
           createdAt: true,
           _count: { select: { solves: true } },
         },
@@ -80,6 +85,10 @@ class AdminController {
         points: u.points,
         isBanned: u.isBanned,
         lastLoginAt: u.lastLoginAt,
+        avatar: u.avatar,
+        lastLoginIp: u.lastLoginIp,
+        failedLogins: u.failedLogins,
+        termsAcceptedAt: u.termsAcceptedAt,
         createdAt: u.createdAt,
         solvesCount: u._count.solves,
         progress: labCount > 0 ? Math.round((u._count.solves / labCount) * 100) : 0,
@@ -139,23 +148,21 @@ class AdminController {
     });
   }
 
+  // ข้อมูลผู้ใช้เชิงลึกเพื่อความปลอดภัย การเปิดดูถูกบันทึกลง audit log ทุกครั้ง
   async getUser(req, res) {
     const id = Number(req.params.id);
+    const since24h = new Date(Date.now() - 24 * 3600 * 1000);
     const user = await prisma.user.findUnique({
       where: { id },
       select: {
-        id: true,
-        username: true,
-        email: true,
-        role: true,
-        points: true,
-        bio: true,
-        isBanned: true,
-        lastLoginAt: true,
-        createdAt: true,
+        id: true, username: true, email: true, role: true, points: true, bio: true,
+        displayName: true, avatar: true, location: true, website: true, isBanned: true,
+        lastLoginAt: true, createdAt: true,
+        registeredIp: true, lastLoginIp: true, failedLogins: true,
+        termsAcceptedAt: true, termsVersion: true,
         solves: {
           select: {
-            solvedAt: true,
+            labId: true, solvedAt: true, hintsUsed: true,
             lab: { select: { id: true, title: true, difficulty: true, points: true } },
           },
           orderBy: { solvedAt: 'desc' },
@@ -164,21 +171,158 @@ class AdminController {
           select: { earnedAt: true, badge: { select: { id: true, name: true, tier: true, points: true } } },
           orderBy: { earnedAt: 'desc' },
         },
-        _count: { select: { sessions: { where: { expiresAt: { gt: new Date() } } } } },
+        sessions: {
+          where: { expiresAt: { gt: new Date() } },
+          select: { id: true, createdAt: true, rotatedAt: true, userAgent: true, ip: true },
+          orderBy: { createdAt: 'desc' },
+        },
+        loginEvents: {
+          select: { id: true, success: true, reason: true, ip: true, userAgent: true, createdAt: true },
+          orderBy: { createdAt: 'desc' },
+          take: 20,
+        },
+        _count: { select: { hintUnlocks: true, labInstances: true } },
       },
     });
     if (!user) throw notFound('ไม่พบผู้ใช้งานรายนี้');
 
-    const { solves, badges, _count, ...profile } = user;
+    // บัญชีอื่นที่เคยเข้าสู่ระบบสำเร็จจาก IP เดียวกัน (สัญญาณบัญชีซ้ำ/ใช้ร่วมกัน)
+    const ips = [...new Set([user.registeredIp, user.lastLoginIp, ...user.loginEvents.map((e) => e.ip)].filter(Boolean))];
+    const [sharedEvents, failed24h, instances] = await Promise.all([
+      ips.length
+        ? prisma.loginEvent.findMany({
+            where: { ip: { in: ips }, userId: { not: id }, success: true },
+            distinct: ['userId'],
+            select: { ip: true, user: { select: { id: true, username: true } } },
+            take: 20,
+          })
+        : [],
+      prisma.loginEvent.count({ where: { userId: id, success: false, createdAt: { gte: since24h } } }),
+      user.solves.length
+        ? prisma.labInstance.findMany({
+            where: { userId: id, labId: { in: user.solves.map((s) => s.labId) } },
+            select: { labId: true, startedAt: true },
+            orderBy: { startedAt: 'asc' },
+          })
+        : [],
+    ]);
+    const sharedIpUsers = sharedEvents.filter((e) => e.user).map((e) => ({ ...e.user, ip: e.ip }));
+
+    // แก้ lab ได้เร็วผิดปกติ: เวลาแก้ − เวลาเริ่มอินสแตนซ์แรกของ lab นั้น
+    const firstStart = new Map();
+    for (const inst of instances) if (!firstStart.has(inst.labId)) firstStart.set(inst.labId, inst.startedAt);
+    const fastSolves = user.solves.filter((s) => {
+      const st = firstStart.get(s.labId);
+      return st && (s.solvedAt - st) / 1000 < FAST_SOLVE_SECONDS;
+    }).length;
+
+    const risk = riskSignals({
+      failedLogins: user.failedLogins,
+      failed24h,
+      sharedIpUsers: sharedIpUsers.length,
+      fastSolves,
+      isBanned: user.isBanned,
+      noConsent: !user.termsAcceptedAt,
+    });
+
+    await audit(req.user, 'user.view', { targetType: 'user', targetId: id, detail: { username: user.username } });
+
+    const { solves, badges, sessions, loginEvents, _count, ...profile } = user;
     res.status(200).json({
       success: true,
       data: {
         ...profile,
-        activeSessions: _count.sessions,
-        solves: solves.map((s) => ({ solvedAt: s.solvedAt, ...s.lab })),
+        activeSessions: sessions.length,
+        sessions,
+        loginEvents,
+        sharedIpUsers,
+        failed24h,
+        fastSolves,
+        hintsUsed: _count.hintUnlocks,
+        instancesStarted: _count.labInstances,
+        risk,
+        solves: solves.map((s) => ({ solvedAt: s.solvedAt, hintsUsed: s.hintsUsed, ...s.lab })),
         badges: badges.map((b) => ({ earnedAt: b.earnedAt, ...b.badge })),
       },
     });
+  }
+
+  // ภาพรวมความปลอดภัย: ล็อกอินสำเร็จ/ล้มเหลว, IP ที่ล็อกอินผิดบ่อย, IP ที่ใช้หลายบัญชี
+  async getSecurityOverview(req, res) {
+    const now = Date.now();
+    const d1 = new Date(now - 24 * 3600 * 1000);
+    const d7 = new Date(now - 7 * 24 * 3600 * 1000);
+    const [failed24h, success24h, failed7d, success7d, banned, noConsent, failingIps, sharedRaw, lockRisk] = await Promise.all([
+      prisma.loginEvent.count({ where: { success: false, createdAt: { gte: d1 } } }),
+      prisma.loginEvent.count({ where: { success: true, createdAt: { gte: d1 } } }),
+      prisma.loginEvent.count({ where: { success: false, createdAt: { gte: d7 } } }),
+      prisma.loginEvent.count({ where: { success: true, createdAt: { gte: d7 } } }),
+      prisma.user.count({ where: { isBanned: true } }),
+      prisma.user.count({ where: { termsAcceptedAt: null } }),
+      prisma.loginEvent.groupBy({
+        by: ['ip'],
+        where: { success: false, createdAt: { gte: d7 }, ip: { not: null } },
+        _count: { _all: true },
+        orderBy: { _count: { ip: 'desc' } },
+        take: 10,
+      }),
+      prisma.loginEvent.findMany({
+        where: { success: true, createdAt: { gte: d7 }, ip: { not: null }, userId: { not: null } },
+        distinct: ['ip', 'userId'],
+        select: { ip: true, user: { select: { id: true, username: true } } },
+        take: 500,
+      }),
+      prisma.user.findMany({
+        where: { failedLogins: { gte: 3 } },
+        select: { id: true, username: true, failedLogins: true, lastLoginAt: true },
+        orderBy: { failedLogins: 'desc' },
+        take: 10,
+      }),
+    ]);
+
+    const byIp = new Map();
+    for (const e of sharedRaw) {
+      if (!e.user) continue;
+      if (!byIp.has(e.ip)) byIp.set(e.ip, []);
+      byIp.get(e.ip).push(e.user);
+    }
+    const sharedIps = [...byIp.entries()]
+      .filter(([, users]) => users.length >= 2)
+      .map(([ip, users]) => ({ ip, users }))
+      .sort((a, b) => b.users.length - a.users.length)
+      .slice(0, 10);
+
+    res.status(200).json({
+      success: true,
+      data: {
+        failed24h, success24h, failed7d, success7d, banned, noConsent,
+        failingIps: failingIps.map((r) => ({ ip: r.ip, count: r._count._all })),
+        sharedIps,
+        atRiskUsers: lockRisk,
+      },
+    });
+  }
+
+  async listLoginEvents(req, res) {
+    const { success, ip, page = 1, limit = 30 } = req.validQuery ?? {};
+    const where = {
+      ...(success ? { success: success === 'true' } : {}),
+      ...(ip ? { ip: { contains: ip } } : {}),
+    };
+    const [total, items] = await Promise.all([
+      prisma.loginEvent.count({ where }),
+      prisma.loginEvent.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+        select: {
+          id: true, identifier: true, success: true, reason: true, ip: true, userAgent: true, createdAt: true,
+          user: { select: { id: true, username: true } },
+        },
+      }),
+    ]);
+    res.status(200).json({ success: true, data: items, meta: { total, page, pages: Math.max(1, Math.ceil(total / limit)) } });
   }
 
   async deleteUser(req, res) {

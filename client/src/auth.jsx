@@ -26,8 +26,8 @@ export function AuthProvider({ children }) {
     setUser(r.data.user);
   }, []);
 
-  const register = useCallback(async (username, email, password) => {
-    await api('/auth/register', { method: 'POST', body: { username, email, password } });
+  const register = useCallback(async (username, email, password, acceptTerms = false) => {
+    await api('/auth/register', { method: 'POST', body: { username, email, password, acceptTerms } });
     await login(username, password);
   }, [login]);
 

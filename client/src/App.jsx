@@ -8,6 +8,8 @@ import Player from './pages/Player.jsx';
 import Badges from './pages/Badges.jsx';
 import Profile from './pages/Profile.jsx';
 import AuthPage from './pages/Auth.jsx';
+import Legal from './pages/Legal.jsx';
+import AdminSecurity from './pages/admin/Security.jsx';
 import AdminLayout from './pages/admin/AdminLayout.jsx';
 import Overview from './pages/admin/Overview.jsx';
 import AdminLabs from './pages/admin/AdminLabs.jsx';
@@ -26,6 +28,10 @@ export default function App() {
         <Route path="leaderboard" element={<Leaderboard />} />
         <Route path="players/:id" element={<Player />} />
         <Route path="badges" element={<Badges />} />
+        <Route path="terms" element={<Legal page="terms" />} />
+        <Route path="privacy" element={<Legal page="privacy" />} />
+        <Route path="cookies" element={<Legal page="cookies" />} />
+        <Route path="rules" element={<Legal page="rules" />} />
         <Route path="login" element={<AuthPage />} />
         <Route path="register" element={<AuthPage register />} />
         <Route path="profile/:tab?" element={<Guard><Profile /></Guard>} />
@@ -35,6 +41,7 @@ export default function App() {
           <Route path="labs/new" element={<LabForm />} />
           <Route path="labs/:id" element={<LabForm />} />
           <Route path="users" element={<AdminUsers />} />
+          <Route path="security" element={<AdminSecurity />} />
           <Route path="audit" element={<Audit />} />
           <Route path="system" element={<System />} />
         </Route>

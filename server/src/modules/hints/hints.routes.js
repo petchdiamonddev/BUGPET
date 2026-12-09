@@ -6,7 +6,7 @@ import { apiLimiter } from '../../middlewares/rateLimiter.middleware.js';
 import { hintsService } from './hints.service.js';
 
 const router = Router();
-const labId = z.coerce.number().int().positive('Lab id ไม่ถูกต้อง');
+const labId = z.coerce.number().int().positive('Lab id ไม่ถูกต้อง').max(2147483647, 'ค่าไม่ถูกต้อง');
 
 // ห้ามใช้ router.use ตรงนี้ เพราะ router นี้ถูกเมานต์ที่ /api/labs ร่วมกับรายการด่านที่ผู้เยี่ยมชมดูได้
 

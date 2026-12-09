@@ -32,7 +32,21 @@ model User {
   role         ROLE          @default(USER)
   points       Int           @default(0)
   bio          String?
-  avatarColor  String?
+  // ลายรูปประจำตัวที่ผู้ใช้เลือก รูปแบบ p:<seed>:<hue> (ว่าง = สร้างจากชื่อผู้ใช้)
+  avatar       String?
+  // ลายที่ระบบสุ่มให้ตอนสร้างบัญชี ไม่เปลี่ยนอีก ใช้เป็นรูปตั้งต้นเมื่อผู้ใช้ลบรูปที่อัปโหลด
+  avatarGenerated String?
+  // ข้อมูลโปรไฟล์สาธารณะ (ผู้ใช้เลือกกรอกเอง)
+  displayName  String?
+  location     String?
+  website      String?
+  // ความยินยอมต่อข้อกำหนดและนโยบายความเป็นส่วนตัว (เก็บเวอร์ชันที่ยอมรับ)
+  termsAcceptedAt DateTime?
+  termsVersion    String?
+  // ข้อมูลเพื่อความปลอดภัย เห็นได้เฉพาะเจ้าของบัญชีและแอดมิน เก็บ IP ตามนโยบายความเป็นส่วนตัว
+  registeredIp String?
+  lastLoginIp  String?
+  failedLogins Int           @default(0)
   isBanned     Boolean       @default(false)
   lastLoginAt  DateTime?
   createdAt    DateTime      @default(now())
@@ -43,6 +57,8 @@ model User {
   solves       Solve[]
   badges       UserBadge[]
   sessions     RefreshSession[]
+  loginEvents  LoginEvent[]
+  avatarImage  AvatarImage?
 
   @@index([points(sort: Desc)])
 }
@@ -57,11 +73,30 @@ model RefreshSession {
   createdAt     DateTime  @default(now())
   expiresAt     DateTime
   userAgent     String?
+  ip            String?
 
   user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+// ประวัติการพยายามเข้าสู่ระบบ ทั้งสำเร็จและไม่สำเร็จ เก็บไว้ 90 วันแล้วลบอัตโนมัติ
+model LoginEvent {
+  id         Int      @id @default(autoincrement())
+  userId     Int?
+  identifier String
+  success    Boolean
+  reason     String?
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([ip, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
 }
 
 model Lab {
@@ -170,4 +205,13 @@ model AuditLog {
 
   @@index([createdAt(sort: Desc)])
   @@index([action])
+}
+
+// รูปประจำตัวที่ผู้ใช้อัปโหลด (ย่อเป็น webp 256x256 แล้ว) เก็บใน DB เพื่อไม่ต้องพึ่งดิสก์ของเซิร์ฟเวอร์
+model AvatarImage {
+  userId    Int      @id
+  data      Bytes
+  updatedAt DateTime @updatedAt
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

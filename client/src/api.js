@@ -17,7 +17,8 @@ export class ApiError extends Error {
 
 const raw = async (path, { method = 'GET', body, token } = {}) => {
   const headers = {};
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const isFile = typeof Blob !== 'undefined' && body instanceof Blob;
+  if (body !== undefined) headers['Content-Type'] = isFile ? body.type : 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
   let res;
   try {
@@ -25,7 +26,7 @@ const raw = async (path, { method = 'GET', body, token } = {}) => {
       method,
       headers,
       credentials: 'include',
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined ? undefined : isFile ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, { code: 'NETWORK', message: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบว่า backend เปิดอยู่' });

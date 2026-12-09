@@ -1,8 +1,8 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { LayoutGrid, BookOpen, Users, ScrollText, Activity } from 'lucide-react';
+import { LayoutGrid, BookOpen, Users, ScrollText, Activity, ShieldAlert } from 'lucide-react';
 import { PageHead } from '../../components/ui.jsx';
 
-const N = [['/admin', LayoutGrid, 'ภาพรวม', true], ['/admin/labs', BookOpen, 'ด่าน'], ['/admin/users', Users, 'ผู้เล่น'], ['/admin/audit', ScrollText, 'บันทึกการทำงาน'], ['/admin/system', Activity, 'สถานะระบบ']];
+const N = [['/admin', LayoutGrid, 'ภาพรวม', true], ['/admin/labs', BookOpen, 'ด่าน'], ['/admin/users', Users, 'ผู้เล่น'], ['/admin/security', ShieldAlert, 'ความปลอดภัย'], ['/admin/audit', ScrollText, 'บันทึกการทำงาน'], ['/admin/system', Activity, 'สถานะระบบ']];
 
 export default function AdminLayout() {
   return (

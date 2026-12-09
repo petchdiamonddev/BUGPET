@@ -31,7 +31,7 @@ router.get('/me', authenticate, (req, res) => leaderboardController.getMe(req, r
 router.get(
   '/profile/:userId',
   apiLimiter,
-  validate({ params: z.object({ userId: z.coerce.number().int().positive('ไม่พบผู้ใช้นี้') }) }),
+  validate({ params: z.object({ userId: z.coerce.number().int().positive('ไม่พบผู้ใช้นี้').max(2147483647, 'ค่าไม่ถูกต้อง') }) }),
   (req, res) => leaderboardController.getUserProfile(req, res)
 );
 

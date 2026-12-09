@@ -1,7 +1,8 @@
 import { Link, useParams } from 'react-router-dom';
 import { useFetch } from '../hooks.js';
-import { Avatar, DiffChip, BadgeIcon, LevelBar, tierClass, Loading, ErrorBox } from '../components/ui.jsx';
-import { fmt, ago, dateTh } from '../util.js';
+import ProfileHeader from '../components/ProfileHeader.jsx';
+import { DiffChip, BadgeIcon, LevelBar, tierClass, Loading, ErrorBox } from '../components/ui.jsx';
+import { fmt, ago } from '../util.js';
 
 export default function Player() {
   const { id } = useParams();
@@ -13,12 +14,7 @@ export default function Player() {
   return (
     <>
       <nav className="crumb"><Link to="/leaderboard">ตารางอันดับ</Link><span>/</span><b style={{ color: 'var(--ink)' }}>{p.username}</b></nav>
-      <div className="ph">
-        <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
-          <Avatar name={p.username} size="lg" />
-          <div><h1>{p.username}</h1><p style={{ margin: 0 }}>{p.bio || 'ยังไม่ได้เขียนแนะนำตัว'}<br />เข้าร่วมเมื่อ {dateTh(p.createdAt)}</p></div>
-        </div>
-      </div>
+      <ProfileHeader p={p} />
       <div className="kpis">
         <div className="card kpi"><span>คะแนนสะสม</span><b>{fmt(p.points)}</b></div>
         <div className="card kpi"><span>อันดับ</span><b>#{p.rank}</b><small style={{ color: 'var(--mu)' }}>จาก {fmt(p.totalPlayers)} คน</small></div>

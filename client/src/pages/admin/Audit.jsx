@@ -5,7 +5,7 @@ import { ago, dateTh } from '../../util.js';
 
 const TH = {
   'lab.create': 'สร้างด่าน', 'lab.update': 'แก้ไขด่าน', 'lab.show': 'แสดงด่าน', 'lab.hide': 'ซ่อนด่าน', 'lab.delete': 'ลบด่าน', 'lab.reset': 'รีเซ็ตผลของด่าน',
-  'user.ban': 'ระงับผู้เล่น', 'user.unban': 'ปลดระงับผู้เล่น', 'user.update': 'แก้ไขผู้เล่น', 'user.delete': 'ลบผู้เล่น', 'user.reset_password': 'รีเซ็ตรหัสผ่านผู้เล่น', 'user.clear_solves': 'ล้างผลการผ่านด่านของผู้เล่น',
+  'user.ban': 'ระงับผู้เล่น', 'user.unban': 'ปลดระงับผู้เล่น', 'user.update': 'แก้ไขผู้เล่น', 'user.delete': 'ลบผู้เล่น', 'user.reset_password': 'รีเซ็ตรหัสผ่านผู้เล่น', 'user.view': 'เปิดดูข้อมูลผู้ใช้', 'user.clear_solves': 'ล้างผลการผ่านด่านของผู้เล่น',
 };
 const FILTERS = [['', 'ทั้งหมด'], ['lab', 'ด่าน'], ['user', 'ผู้เล่น']];
 
