@@ -1,11 +1,16 @@
 import { useState } from 'react';
 import { Link, NavLink, Navigate, useParams } from 'react-router-dom';
-import { User, Pencil, Lock, Eye, EyeOff, Check, X, Monitor, Smartphone } from 'lucide-react';
+import { User, Pencil, Lock, ShieldCheck, Download, Monitor, Smartphone } from 'lucide-react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useFetch } from '../hooks.js';
+import ProfileHeader from '../components/ProfileHeader.jsx';
+import Heatmap from '../components/Heatmap.jsx';
+import { PwField, PwMeter } from '../components/PwField.jsx';
+import { TERMS_VERSION } from '../legal.js';
+import { deviceName } from '../device.js';
 import { Avatar, DiffChip, BadgeIcon, LevelBar, tierClass, Loading, ErrorBox, useToast } from '../components/ui.jsx';
-import { fmt, ago, dateTh, pwRules, pwScore } from '../util.js';
+import { fmt, ago, dateTh } from '../util.js';
 
 function Overview() {
   const { user } = useAuth();
@@ -21,6 +26,10 @@ function Overview() {
         <div className="card kpi"><span>ความคืบหน้า</span><b>{p.progress}%</b></div>
       </div>
       <section className="card pad"><LevelBar level={p.level ?? user.level} /></section>
+      <section className="card">
+        <div className="h">กิจกรรมในรอบ 1 ปี<small>นับจากด่านที่ผ่าน (เวลาไทย)</small></div>
+        <div className="pad"><Heatmap calendar={p.calendar} /></div>
+      </section>
       <section className="card">
         <div className="h">ด่านที่ผ่านล่าสุด</div>
         {p.recentSolves.length ? p.recentSolves.map((s) => (
@@ -43,38 +52,56 @@ function Overview() {
 function Edit() {
   const { user, patchUser } = useAuth();
   const { toast } = useToast();
-  const [bio, setBio] = useState(user.bio || '');
-  const [username, setUsername] = useState(user.username);
+  const [f, setF] = useState({ username: user.username, displayName: user.displayName || '', bio: user.bio || '', location: user.location || '', website: user.website || '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const save = async (e) => {
     e.preventDefault();
     setBusy(true); setErr('');
     try {
-      const r = await api('/auth/me', { method: 'PATCH', body: { bio: bio.trim() || null, username: username.trim() } });
-      patchUser({ bio: r.data.bio, username: r.data.username });
+      const r = await api('/auth/me', { method: 'PATCH', body: { username: f.username.trim(), displayName: f.displayName.trim() || null, bio: f.bio.trim() || null, location: f.location.trim() || null, website: f.website.trim() || null } });
+      const { bio, username, displayName, location, website } = r.data;
+      patchUser({ bio, username, displayName, location, website });
+      setF({ username, displayName: displayName || '', bio: bio || '', location: location || '', website: website || '' });
       toast('บันทึกโปรไฟล์แล้ว');
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
   };
   return (
     <form className="card" onSubmit={save}>
-      <div className="h">แก้ไขโปรไฟล์<small>คนอื่นเห็นข้อมูลส่วนนี้</small></div>
+      <div className="h">แก้ไขโปรไฟล์<small>ข้อมูลส่วนนี้แสดงบนหน้าโปรไฟล์สาธารณะ</small></div>
       <div className="pad stack">
         <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
-          <Avatar name={user.username} size="lg" />
+          <Avatar name={f.username || user.username} size="lg" />
           <div><b>รูปประจำตัว</b><p className="note">สร้างอัตโนมัติจากชื่อผู้ใช้ ชื่อเดิมจะได้ลายเดิมเสมอ</p></div>
         </div>
         <div>
+          <label className="l" htmlFor="pf-name">ชื่อที่แสดง</label>
+          <input id="pf-name" className="in" value={f.displayName} onChange={set('displayName')} maxLength={40} placeholder="เช่น สมชาย ใจดี (ไม่บังคับ)" autoComplete="nickname" />
+          <div className="help">แสดงเป็นชื่อหลักบนโปรไฟล์ ใช้ชื่อเล่นได้ ไม่จำเป็นต้องเป็นชื่อจริง</div>
+        </div>
+        <div>
           <label className="l" htmlFor="pf-user">ชื่อผู้ใช้</label>
-          <input id="pf-user" className="in" value={username} onChange={(e) => setUsername(e.target.value)} maxLength={24} autoComplete="username" />
+          <input id="pf-user" className="in" value={f.username} onChange={set('username')} maxLength={24} autoComplete="username" />
           <div className="help">ตัวอักษรอังกฤษ ตัวเลข _ . - ยาว 3-24 ตัว รูปประจำตัวจะเปลี่ยนตามชื่อ</div>
         </div>
         <div>
           <label className="l" htmlFor="bio">แนะนำตัว</label>
-          <textarea id="bio" className="in" rows={3} maxLength={280} value={bio} onChange={(e) => setBio(e.target.value)} />
-          <div className="help">{bio.length} / 280 ตัวอักษร</div>
+          <textarea id="bio" className="in" rows={3} maxLength={280} value={f.bio} onChange={set('bio')} />
+          <div className="help">{f.bio.length} / 280 ตัวอักษร</div>
         </div>
-        {err && <div className="err">{err}</div>}
+        <div className="two">
+          <div>
+            <label className="l" htmlFor="pf-loc">ที่อยู่โดยประมาณ</label>
+            <input id="pf-loc" className="in" value={f.location} onChange={set('location')} maxLength={60} placeholder="เช่น กรุงเทพฯ" autoComplete="off" />
+          </div>
+          <div>
+            <label className="l" htmlFor="pf-web">เว็บไซต์</label>
+            <input id="pf-web" className="in" value={f.website} onChange={set('website')} maxLength={200} placeholder="https://example.com" inputMode="url" autoComplete="url" />
+          </div>
+        </div>
+        <p className="note">ที่อยู่และเว็บไซต์เป็นข้อมูลที่ไม่บังคับ ควรใส่เฉพาะที่คุณยินดีให้ทุกคนเห็น เว้นว่างเพื่อลบออกได้เสมอ</p>
+        {err && <div className="err" role="alert">{err}</div>}
         <div><button className="btn pr" disabled={busy}>{busy ? 'กำลังบันทึก…' : 'บันทึกการเปลี่ยนแปลง'}</button></div>
       </div>
     </form>
@@ -113,13 +140,6 @@ function EmailForm() {
   );
 }
 
-// ชื่ออุปกรณ์แบบสั้นจาก user-agent
-const deviceName = (ua = '') => {
-  const os = /Windows/i.test(ua) ? 'Windows' : /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iOS' : /Mac OS/i.test(ua) ? 'macOS' : /Linux/i.test(ua) ? 'Linux' : 'อุปกรณ์ไม่ทราบชนิด';
-  const br = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
-  return br ? `${br} บน ${os}` : os;
-};
-
 function Sessions() {
   const { toast, confirm } = useToast();
   const { data, loading, error, reload } = useFetch('/auth/sessions', []);
@@ -139,7 +159,7 @@ function Sessions() {
           <div className="slot" key={s.id}>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
               <Icon size={20} color="var(--mu)" />
-              <div><b>{deviceName(s.userAgent)}{s.current && <span className="chip te" style={{ marginLeft: 8 }}>เครื่องนี้</span>}</b><span className="note">ใช้ล่าสุด {ago(s.lastActiveAt)}</span></div>
+              <div><b>{deviceName(s.userAgent)}{s.current && <span className="chip te" style={{ marginLeft: 8 }}>เครื่องนี้</span>}</b><span className="note">ใช้ล่าสุด {ago(s.lastActiveAt)}{s.ip ? ` · IP ${s.ip}` : ''}</span></div>
             </div>
             {!s.current && <button className="btn gh sm" type="button" onClick={() => revoke(s)}>ออกจากระบบ</button>}
           </div>
@@ -187,18 +207,21 @@ function DeleteAccount() {
   );
 }
 
-function PwField({ id, label, value, onChange, error, show, toggle, auto }) {
+function LoginHistory() {
+  const { data, loading, error } = useFetch('/auth/me/logins', []);
   return (
-    <div>
-      <label className="l" htmlFor={id}>{label}</label>
-      <div style={{ position: 'relative' }}>
-        <input id={id} className={`in${error ? ' bad' : ''}`} type={show ? 'text' : 'password'} autoComplete={auto} value={value} onChange={onChange} style={{ paddingRight: 42 }} aria-invalid={!!error} />
-        <button type="button" onClick={toggle} aria-label={show ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'} style={{ position: 'absolute', right: 4, top: 3, border: 0, background: 'none', width: 32, height: 32, color: 'var(--mu)' }}>
-          {show ? <EyeOff size={16} /> : <Eye size={16} />}
-        </button>
-      </div>
-      {error && <div className="err">{error}</div>}
-    </div>
+    <section className="card">
+      <div className="h">ประวัติการเข้าสู่ระบบ<small>เก็บ 90 วัน ตรวจดูว่ามีการเข้าที่คุณไม่ได้ทำหรือไม่</small></div>
+      {loading ? <p className="pad note">กำลังโหลด…</p> : error ? <p className="pad note">{error.message}</p> : !data.length ? <p className="pad note">ยังไม่มีประวัติ</p> : data.map((e) => (
+        <div className="slot" key={e.id}>
+          <div>
+            <b>{deviceName(e.userAgent)}</b>
+            <span className="note">{e.ip ? `IP ${e.ip} · ` : ''}{ago(e.createdAt)}</span>
+          </div>
+          <span className={`chip ${e.success ? 'te' : 'hard'}`}>{e.success ? 'สำเร็จ' : 'รหัสผ่านไม่ถูกต้อง'}</span>
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -209,9 +232,6 @@ function Security() {
   const [er, setEr] = useState({});
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
-  const score = pwScore(f.b);
-  const L = ['', 'อ่อนมาก', 'พอใช้', 'ดี', 'แข็งแรง'];
-  const C = ['', 'var(--dg)', 'var(--md)', 'var(--te)', 'var(--ezt)'];
   const set = (k) => (e) => { setF({ ...f, [k]: e.target.value }); if (er[k]) setEr({ ...er, [k]: undefined }); };
 
   const submit = async (e) => {
@@ -242,15 +262,7 @@ function Security() {
         <div className="pad stack" style={{ maxWidth: 460 }}>
           <PwField id="p0" label="รหัสผ่านปัจจุบัน" value={f.a} onChange={set('a')} error={er.a} show={show} toggle={() => setShow(!show)} auto="current-password" />
           <PwField id="p1" label="รหัสผ่านใหม่" value={f.b} onChange={set('b')} error={er.b} show={show} toggle={() => setShow(!show)} auto="new-password" />
-          <div>
-            <div className="sbar">{[1, 2, 3, 4].map((k) => <i key={k} style={k <= score ? { background: C[score] } : undefined} />)}</div>
-            <div className="note" style={{ marginTop: 6, color: score ? C[score] : undefined }}>{score ? `ความแข็งแรง: ${L[score]}` : 'พิมพ์รหัสผ่านใหม่เพื่อดูความแข็งแรง'}</div>
-            <ul className="ul mt" style={{ marginTop: 8, gap: 4 }}>
-              {pwRules(f.b).map(([ok, t]) => (
-                <li key={t} className="note" style={{ color: ok ? 'var(--ezt)' : 'var(--mu)' }}>{ok ? <Check size={14} /> : <X size={14} />}{t}</li>
-              ))}
-            </ul>
-          </div>
+          <PwMeter value={f.b} />
           <PwField id="p2" label="ยืนยันรหัสผ่านใหม่" value={f.c} onChange={set('c')} error={er.c} show={show} toggle={() => setShow(!show)} auto="new-password" />
           <div><button className="btn pr" disabled={busy}>{busy ? 'กำลังอัปเดต…' : 'อัปเดตรหัสผ่าน'}</button></div>
         </div>
@@ -263,6 +275,42 @@ function Security() {
           <button className="btn gh" type="button" onClick={() => confirm({ title: 'ออกจากระบบทุกอุปกรณ์?', body: 'ทุกเครื่องรวมเครื่องนี้ต้องเข้าสู่ระบบใหม่', ok: 'ออกจากระบบทั้งหมด', onOk: logoutAll })}>ออกจากระบบทุกเครื่อง</button>
         </div>
       </section>
+      <LoginHistory />
+    </>
+  );
+}
+
+function Privacy() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [busy, setBusy] = useState(false);
+  const download = async () => {
+    setBusy(true);
+    try {
+      const r = await api('/auth/me/export');
+      const url = URL.createObjectURL(new Blob([JSON.stringify(r.data, null, 2)], { type: 'application/json' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = `bugpet-${user.username}-data.json`; a.click();
+      URL.revokeObjectURL(url);
+      toast('ดาวน์โหลดข้อมูลแล้ว');
+    } catch (e) { toast(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <section className="card">
+        <div className="h">ความยินยอมของฉัน</div>
+        <div className="pad stack">
+          <p className="note">{user.termsAcceptedAt ? <>ยอมรับข้อกำหนดและนโยบายความเป็นส่วนตัว เมื่อ {dateTh(user.termsAcceptedAt)} (เวอร์ชัน {user.termsVersion}){user.termsVersion !== TERMS_VERSION && ' · มีฉบับใหม่แล้ว'}</> : 'ยังไม่มีบันทึกการยอมรับ'}</p>
+          <p style={{ display: 'flex', gap: 14, flexWrap: 'wrap', margin: 0 }}><Link to="/terms" style={{ color: 'var(--pr)' }}>ข้อกำหนดการใช้งาน</Link><Link to="/privacy" style={{ color: 'var(--pr)' }}>นโยบายความเป็นส่วนตัว</Link><Link to="/cookies" style={{ color: 'var(--pr)' }}>นโยบายคุกกี้</Link></p>
+        </div>
+      </section>
+      <section className="card">
+        <div className="h">ข้อมูลของฉัน<small>สิทธิตาม PDPA: ขอเข้าถึงและรับสำเนาข้อมูล</small></div>
+        <div className="pad stack">
+          <p className="note" style={{ maxWidth: '58ch' }}>ดาวน์โหลดสำเนาข้อมูลของคุณเป็นไฟล์ JSON ประกอบด้วยโปรไฟล์ ด่านที่ผ่าน เหรียญ อุปกรณ์ที่ล็อกอิน และประวัติเข้าสู่ระบบ โดยไม่รวมรหัสผ่านและ token</p>
+          <div><button className="btn gh" type="button" onClick={download} disabled={busy}><Download size={16} />{busy ? 'กำลังเตรียมไฟล์…' : 'ดาวน์โหลดข้อมูลของฉัน'}</button></div>
+        </div>
+      </section>
       <DeleteAccount />
     </>
   );
@@ -271,16 +319,11 @@ function Security() {
 export default function Profile() {
   const { user } = useAuth();
   const { tab = 'overview' } = useParams();
-  const T = [['overview', User, 'ภาพรวม', '/profile'], ['edit', Pencil, 'แก้ไขโปรไฟล์', '/profile/edit'], ['security', Lock, 'ความปลอดภัย', '/profile/security']];
+  const T = [['overview', User, 'ภาพรวม', '/profile'], ['edit', Pencil, 'แก้ไขโปรไฟล์', '/profile/edit'], ['security', Lock, 'ความปลอดภัย', '/profile/security'], ['privacy', ShieldCheck, 'ข้อมูลและความเป็นส่วนตัว', '/profile/privacy']];
   if (!T.some((t) => t[0] === tab)) return <Navigate to="/profile" replace />;
   return (
     <>
-      <div className="ph">
-        <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
-          <Avatar name={user.username} size="lg" />
-          <div><h1>{user.username}</h1><p style={{ margin: 0 }}>{user.bio || 'ยังไม่ได้เขียนแนะนำตัว'}<br />เข้าร่วมเมื่อ {dateTh(user.createdAt)}</p></div>
-        </div>
-      </div>
+      <ProfileHeader p={user}><p style={{ margin: '12px 0 0' }}><Link className="btn gh sm" to={`/players/${user.id}`}>ดูโปรไฟล์สาธารณะ</Link></p></ProfileHeader>
       <div className="shell">
         <nav className="side" aria-label="โปรไฟล์">
           {T.map(([k, I, t, to]) => (
@@ -289,7 +332,7 @@ export default function Profile() {
             </NavLink>
           ))}
         </nav>
-        <div className="stack">{tab === 'overview' ? <Overview /> : tab === 'edit' ? <><Edit /><EmailForm /></> : <Security />}</div>
+        <div className="stack">{tab === 'overview' ? <Overview /> : tab === 'edit' ? <><Edit /><EmailForm /></> : tab === 'security' ? <Security /> : <Privacy />}</div>
       </div>
     </>
   );

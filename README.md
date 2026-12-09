@@ -95,3 +95,12 @@ migration ชุดเก่าสร้างไม่ครบ (ขาดต�
 - Flag เก็บเป็นข้อความธรรมดาใน DB เพราะ admin ต้องดู/แก้ได้
 - Docker ชุดนี้ (`docker-compose.yml`, `server/Dockerfile`, `client/Dockerfile`) ตรวจแค่ว่า `docker compose config` ผ่าน ยังไม่เคย build หรือรันจริง
 - `INSTANCE_DRIVER=docker` ต้องให้ server เรียก docker ได้ ซึ่งภายในคอนเทนเนอร์ต้องมี docker CLI และเมานต์ docker.sock (สิทธิ์เทียบเท่า root บนเครื่อง) ยังไม่ได้ตั้งค่าให้ จึงใช้แบบนั้นได้เฉพาะตอนรัน server นอก Docker
+
+## ความเป็นส่วนตัวและความปลอดภัยของข้อมูล (PDPA)
+
+- สมัครสมาชิกต้องติ๊กยอมรับข้อกำหนด/นโยบายความเป็นส่วนตัว ระบบบันทึกเวลาและเวอร์ชัน (`TERMS_VERSION` ใน `server/src/config/legal.js` และ `client/src/legal.js` ต้องตรงกัน)
+- เก็บ IP และประวัติเข้าสู่ระบบ (`LoginEvent`) ไว้ 90 วันแล้วลบอัตโนมัติ (`server/src/modules/admin/retention.js`)
+- ผู้ใช้ดาวน์โหลดข้อมูลตัวเองได้ที่ `GET /api/auth/me/export` และลบบัญชีได้เอง
+- แอดมินเห็น IP/อุปกรณ์/ประวัติล็อกอิน/สัญญาณเสี่ยงของผู้ใช้ และทุกครั้งที่เปิดดูจะถูกบันทึกใน audit log (`user.view`)
+- หน้า `/terms` `/privacy` `/cookies` `/rules` เป็นเอกสารตัวอย่างสำหรับโครงงาน ต้องแก้ข้อมูลผู้ให้บริการใน `client/src/legal.js` และให้ผู้เชี่ยวชาญตรวจก่อนใช้งานจริง
+- ต้องรัน migration `20261209000000_profile_security_consent` (`npx prisma migrate deploy`)

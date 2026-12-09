@@ -78,6 +78,10 @@ function Footer() {
             <p className="e">บัญชี</p>
             {user ? <Link to="/profile">โปรไฟล์</Link> : <><Link to="/login">เข้าสู่ระบบ</Link><Link to="/register">สมัครฟรี</Link></>}
           </nav>
+          <nav>
+            <p className="e">กฎหมาย</p>
+            <Link to="/terms">ข้อกำหนดการใช้งาน</Link><Link to="/privacy">นโยบายความเป็นส่วนตัว</Link><Link to="/cookies">นโยบายคุกกี้</Link><Link to="/rules">กติกาห้องแล็บ</Link>
+          </nav>
         </div>
         <div className="fb"><span>© 2026 BUGPET โปรเจกต์เพื่อการศึกษา</span><span>ห้ามโจมตีระบบนอกห้องแล็บ</span></div>
       </div>
