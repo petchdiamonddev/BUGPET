@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
-import { useFetch } from '../hooks.js';
+import { useFetch, useTitle } from '../hooks.js';
 import ProfileHeader from '../components/ProfileHeader.jsx';
 import { DiffChip, BadgeIcon, LevelBar, tierClass, Loading, ErrorBox } from '../components/ui.jsx';
 import { fmt, ago } from '../util.js';
@@ -7,6 +7,7 @@ import { fmt, ago } from '../util.js';
 export default function Player() {
   const { id } = useParams();
   const { data: p, loading, error, reload } = useFetch(`/leaderboard/profile/${id}`, []);
+  useTitle(p?.username ?? 'ผู้เล่น');
   if (loading) return <Loading />;
   if (error) return error.status === 404
     ? <div className="card pad" style={{ textAlign: 'center', padding: 40 }}><b>ไม่พบผู้เล่นนี้</b><p className="note">บัญชีอาจถูกลบหรือถูกระงับ</p><Link className="btn gh sm" to="/leaderboard">กลับไปตารางอันดับ</Link></div>

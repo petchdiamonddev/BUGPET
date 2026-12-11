@@ -150,12 +150,12 @@ export default function AuthPage({ register = false }) {
             {f.confirm && f.confirm === f.password && !er.confirm && <div className="okm">รหัสผ่านตรงกัน</div>}
             <div>
               <label className="chk">
-                <input id="agree" type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); if (er.agree) setEr({ ...er, agree: undefined }); }} aria-invalid={!!er.agree} />
+                <input id="agree" type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); if (er.agree) setEr({ ...er, agree: undefined }); }} aria-invalid={!!er.agree} aria-describedby={er.agree ? 'agree-err' : undefined} />
                 <span>
                   ฉันอ่านและยอมรับ <Link to="/terms" target="_blank">ข้อกำหนดการใช้งาน</Link>, <Link to="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</Link> และ <Link to="/rules" target="_blank">กติกาการใช้ห้องแล็บ</Link> และเข้าใจว่าระบบบันทึก IP และประวัติการเข้าสู่ระบบเพื่อความปลอดภัย
                 </span>
               </label>
-              {er.agree && <div className="err">{er.agree}</div>}
+              {er.agree && <div className="err" id="agree-err">{er.agree}</div>}
             </div>
           </>
         )}
@@ -164,8 +164,8 @@ export default function AuthPage({ register = false }) {
           <>
             <div>
               <label className="l" htmlFor="e">อีเมลหรือชื่อผู้ใช้</label>
-              <input id="e" className={`in${er.email ? ' bad' : ''}`} autoComplete="username" value={f.email} onChange={set('email')} aria-invalid={!!er.email} autoCapitalize="none" spellCheck={false} />
-              {er.email && <div className="err">{er.email}</div>}
+              <input id="e" className={`in${er.email ? ' bad' : ''}`} autoComplete="username" value={f.email} onChange={set('email')} aria-invalid={!!er.email} autoCapitalize="none" spellCheck={false} aria-describedby={er.email ? 'e-err' : undefined} />
+              {er.email && <div className="err" id="e-err">{er.email}</div>}
             </div>
             <PwField id="p" label="รหัสผ่าน" value={f.password} onChange={set('password')} error={er.password} auto="current-password" />
           </>

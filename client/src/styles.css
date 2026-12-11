@@ -216,3 +216,6 @@ footer.foot{border-top:1px solid var(--ln)}.fg{display:grid;grid-template-column
 .steps{list-style:none;margin:0;padding:0;display:flex;gap:8px;flex-wrap:wrap;font-size:13px}.steps li{display:flex;align-items:center;gap:8px;color:var(--mu);padding:5px 12px 5px 6px;border-radius:99px;border:1px solid var(--ln)}.steps li span{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--ln);color:var(--ink2);font-size:12px;font-weight:600}.steps li.on{color:var(--ink);border-color:var(--pr)}.steps li.on span{background:var(--pr);color:#fff}.steps li.done span{background:var(--ez);color:#fff}
 .term{margin-top:10px;border-radius:var(--ri);background:#0f1b24;color:#cfe8f2;overflow:hidden;box-shadow:0 10px 30px -12px rgba(15,27,36,.5);max-width:360px}.term .tl{display:flex;gap:6px;padding:10px 12px;background:#16262f}.term .tl i{width:9px;height:9px;border-radius:50%;background:#34505d}.term pre{margin:0;padding:14px 16px;font:500 13px/1.8 var(--mono);white-space:pre-wrap}
 @media (max-width:960px){.auth>.l{padding:24px 24px 20px}.auth>.l h1{font-size:24px}.term{display:none}.auth>.r{padding:24px}}
+
+/* เป้าหมายโฟกัสที่ย้ายด้วยโค้ด (หัวข้อ/เนื้อหาหลักหลังเปลี่ยนหน้า) ไม่ใช่ตัวควบคุม จึงไม่ต้องมีกรอบ */
+main:focus,main :is(h1,h2):focus{outline:none}
