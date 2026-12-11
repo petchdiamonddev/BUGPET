@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { prisma } from '../../config/prisma.js';
 import { logger } from '../../config/logger.js';
-import { notFound, conflict, badRequest } from '../../utils/errors.js';
+import { notFound, conflict, badRequest, AppError } from '../../utils/errors.js';
 import { instanceUrl } from '../../utils/format.js';
 import { getLauncher, randomId } from './launcher.js';
 import { resolveConfig, toLabConfig } from './slots.js';
@@ -66,13 +66,23 @@ class InstancesService {
       });
     }
 
+    // จำกัดจำนวนด่านที่รันพร้อมกันทั้งระบบ กันเครื่องเต็ม
+    const maxInstances = Number(process.env.MAX_INSTANCES || 20);
+    if ((await prisma.labInstance.count({ where: { status: { in: ACTIVE_STATUSES } } })) >= maxInstances) {
+      throw new AppError(503, 'CAPACITY_FULL', 'ตอนนี้มีผู้เล่นเปิดด่านเต็มแล้ว กรุณารอสักครู่แล้วลองใหม่');
+    }
+
     const config = resolveConfig(lab.slots, lab.config);
+    // โหมด docker สุ่ม flag ใหม่ทุกครั้งที่เริ่มด่าน (โหมด dev ใช้ flag ของด่าน)
+    const perInstance = process.env.INSTANCE_DRIVER === 'docker';
+    const flag = perInstance ? `PETBUG{${crypto.randomBytes(12).toString('hex')}}` : lab.flag;
     const subdomain = newSubdomain(randomId());
     const created = await prisma.labInstance.create({
       data: {
         userId: user.id,
         labId,
         subdomain,
+        flag: perInstance ? flag : null,
         expiresAt: new Date(Date.now() + lab.timeoutMin * 60_000),
       },
       include,
@@ -82,8 +92,9 @@ class InstancesService {
       const { containerId } = await getLauncher().start({
         subdomain,
         image: lab.dockerImage,
+        memoryMb: 512,
         env: {
-          LAB_FLAG: lab.flag,
+          LAB_FLAG: flag,
           LAB_CONFIG: toLabConfig(config),
           JWT_KEY: crypto.randomBytes(32).toString('hex'),
         },

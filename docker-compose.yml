@@ -38,6 +38,13 @@ services:
       TRUST_PROXY: 1
       SEED_PASSWORD: ${SEED_PASSWORD:-}
       INSTANCE_DRIVER: ${INSTANCE_DRIVER:-dev}
+      # ใช้เมื่อ INSTANCE_DRIVER=docker: สั่ง Docker ผ่าน socket-proxy (ไม่ได้เมานต์ docker.sock ตรง ๆ)
+      DOCKER_HOST: tcp://socket-proxy:2375
+      TRAEFIK_CONTAINER: bugpet-traefik
+      BASE_LAB_DOMAIN: ${BASE_LAB_DOMAIN:-localhost}
+      LAB_URL_SCHEME: ${LAB_URL_SCHEME:-http}
+      LAB_URL_PORT: ${LAB_URL_PORT-8081}
+      MAX_INSTANCES: ${MAX_INSTANCES:-20}
 
   web:
     build: ./client
@@ -53,6 +60,39 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+
+  # ---- ระบบรันด่าน (เปิดด้วย: docker compose --profile labs up -d และตั้ง INSTANCE_DRIVER=docker ใน .env) ----
+
+  # ตัวกลางที่เปิดให้เรียก Docker API ได้เฉพาะกลุ่มที่จำเป็น (container/network/image) ปิดที่เหลือ เช่น exec, volume, swarm
+  # หมายเหตุ: ยังกรองตามเนื้อหาคำสั่งไม่ได้ ถ้า server ถูกยึดก็ยังสร้างคอนเทนเนอร์ได้ จึงควรรันบนเครื่องที่แยกเฉพาะ
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy:0.3.0
+    container_name: bugpet-socket-proxy
+    profiles: ["labs"]
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      NETWORKS: 1
+      IMAGES: 1
+      INFO: 1
+      POST: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  # reverse proxy ส่ง <sub>.<BASE_LAB_DOMAIN> เข้าคอนเทนเนอร์ของด่านตาม label (server จะต่อ Traefik เข้าเครือข่ายของแต่ละด่านเอง)
+  traefik:
+    image: traefik:v3.6
+    container_name: bugpet-traefik
+    profiles: ["labs"]
+    restart: unless-stopped
+    depends_on: [socket-proxy]
+    command:
+      - --providers.docker.endpoint=tcp://socket-proxy:2375
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --log.level=INFO
+    ports:
+      - "${LAB_PROXY_PORT:-8081}:80"
 
 volumes:
   db:

@@ -1,4 +1,6 @@
 FROM node:22-alpine
+# docker CLI ใช้สั่งสร้าง/ลบคอนเทนเนอร์ของด่าน (ต่อผ่าน DOCKER_HOST ไปที่ docker-socket-proxy)
+RUN apk add --no-cache docker-cli
 WORKDIR /app
 
 COPY package*.json ./

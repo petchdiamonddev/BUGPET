@@ -61,22 +61,6 @@ function Home() {
                         เลือกดูสินค้าเลย
                     </Link>
                 </div>
-                    <h1 className="text-4xl lg:text-6xl font-semibold text-900 drop-shadow-2xl leading-tight">
-                        Make Your 
-                        <span className="text-mainOrange drop-shadow-2xl"> Interior </span> 
-                        Unique & Modern 
-                        <span className="text-mainOrange">.</span>
-                    </h1>
-                    <p className="text-sm md:text-base text-neutral-900 drop-shadow-lg leading-relaxed">
-                        Turn your room with panto into a minimalist and modern masterpiece.
-                    </p>
-                    <Link 
-                        to="products"
-                        className="mt-4 bg-mainOrange hover:bg-mainTeal/80 text-white rounded-2xl py-3 px-8 shadow-custom-orange hover:shadow-custom-teal transition-all duration-300 ease-in-out"
-                    >
-                        Discover Now
-                    </Link>
-                </div>
 
                 <div className="relative z-10 max-w-xl">
                     <img

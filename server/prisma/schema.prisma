@@ -128,6 +128,8 @@ model LabInstance {
   userId      Int
   labId       Int
   containerId String?
+  // flag เฉพาะอินสแตนซ์นี้ (สุ่มใหม่ทุกครั้งที่เริ่มด่าน) ใช้ตรวจคำตอบแทน Lab.flag เมื่อรันด้วย docker
+  flag        String?
   subdomain   String         @unique
   status      InstanceStatus @default(STARTING)
   startedAt   DateTime       @default(now())

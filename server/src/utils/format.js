@@ -2,7 +2,9 @@ const DEFAULT_BASE_DOMAIN = process.env.BASE_LAB_DOMAIN || '127.0.0.1.nip.io';
 
 export const instanceUrl = (subdomain, baseDomain = DEFAULT_BASE_DOMAIN) => {
   const scheme = process.env.LAB_URL_SCHEME || (process.env.NODE_ENV === 'production' ? 'https' : 'http');
-  return `${scheme}://${subdomain}.${baseDomain}`;
+  // ตอนทดลองในเครื่อง proxy ฟังพอร์ตอื่น (เช่น 8081) ตั้ง LAB_URL_PORT ให้ลิงก์ตรง
+  const port = process.env.LAB_URL_PORT ? `:${process.env.LAB_URL_PORT}` : '';
+  return `${scheme}://${subdomain}.${baseDomain}${port}`;
 };
 
 export const serializeLab = (lab, { userId = null, isAdmin = false, includeFlag = false } = {}) => {

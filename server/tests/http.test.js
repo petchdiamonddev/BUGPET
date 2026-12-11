@@ -16,7 +16,7 @@ const fakePrisma = {
   labInstance: {
     create: async ({ data }) => ({ id: 'i1', status: 'STARTING', startedAt: new Date(), error: null, lab: { title: 'A' }, ...data }),
     update: async ({ data }) => ({ id: 'i1', labId: 1, subdomain: 'lab-x', startedAt: new Date(), expiresAt: new Date(Date.now() + 3600e3), error: null, lab: { title: 'A' }, ...data }),
-    findFirst: async () => null, groupBy: async () => [{ status: 'RUNNING', _count: { _all: 2 } }] },
+    findFirst: async () => null, count: async () => 0, groupBy: async () => [{ status: 'RUNNING', _count: { _all: 2 } }] },
   refreshSession: { findMany: async () => [{ id: 's1', userAgent: 'ua', createdAt: new Date(), rotatedAt: null }] },
   auditLog: { count: async () => 1, findMany: async () => [{ id: 1, action: 'lab.create' }], create: async ({ data }) => logs.push(data) },
   $queryRaw: async () => 1,
