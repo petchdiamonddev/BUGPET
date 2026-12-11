@@ -152,4 +152,5 @@ const dockerDriver = {
 };
 
 export const getLauncher = () => (process.env.INSTANCE_DRIVER === 'docker' ? dockerDriver : devDriver);
-export const randomId = () => crypto.randomBytes(3).toString('hex');
+// 96 บิต: ชื่อโฮสต์ของด่านต้องเดาไม่ได้ เพราะ Traefik ต่ออยู่กับเครือข่ายของทุกด่าน
+export const randomId = () => crypto.randomBytes(12).toString('hex');

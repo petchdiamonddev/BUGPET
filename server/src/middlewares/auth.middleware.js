@@ -8,13 +8,15 @@ export const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET;
 export const ACCESS_TOKEN_TTL = process.env.ACCESS_TOKEN_TTL || '15m';
 export const REFRESH_TOKEN_TTL = process.env.REFRESH_TOKEN_TTL || '7d';
 
-export const signAccessToken = (user) => {
+// sid = เซสชัน (refresh) ที่ออก token นี้ ถ้าเซสชันถูกลบ (logout/เปลี่ยนรหัส/แบน) access token หยุดใช้ได้ทันที
+export const signAccessToken = (user, sid) => {
   return jwt.sign(
     {
       id: user.id,
       username: user.username,
       role: user.role,
       typ: 'access',
+      sid,
       jti: crypto.randomUUID(),
     },
     ACCESS_SECRET,
@@ -35,15 +37,23 @@ export const signRefreshToken = (user, sessionId) => {
   );
 };
 
+// รับ token จาก Authorization: Bearer เท่านั้น ไม่รับจาก cookie เพื่อไม่ให้ cookie ที่ถูกฝังจากโดเมนอื่น (เช่นโดเมนของด่าน) มาแทนตัวตนได้
 export const extractToken = (req) => {
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
-    return authHeader.split(' ')[1];
-  }
-  if (req.cookies && (req.cookies.accessToken || req.cookies.token)) {
-    return req.cookies.accessToken || req.cookies.token;
+    return authHeader.split(' ')[1] || null;
   }
   return null;
+};
+
+// เซสชันที่ออก access token นี้ต้องยังอยู่ และเป็นของผู้ใช้เดียวกัน
+const sessionAlive = async (payload) => {
+  if (!payload.sid) return false;
+  const s = await prisma.refreshSession.findUnique({
+    where: { id: payload.sid },
+    select: { userId: true, expiresAt: true },
+  });
+  return Boolean(s && s.userId === payload.id && s.expiresAt > new Date());
 };
 
 export const authenticate = async (req, res, next) => {
@@ -66,6 +76,14 @@ export const authenticate = async (req, res, next) => {
         success: false,
         code: 'INVALID_TOKEN_TYPE',
         message: 'Token ไม่ถูกต้อง กรุณาเข้าสู่ระบบใหม่อีกครั้ง',
+      });
+    }
+
+    if (!(await sessionAlive(payload))) {
+      return res.status(401).json({
+        success: false,
+        code: 'SESSION_REVOKED',
+        message: 'เซสชันหมดอายุหรือถูกยกเลิก กรุณาเข้าสู่ระบบใหม่',
       });
     }
 
@@ -124,7 +142,7 @@ export const optionalAuthenticate = async (req, res, next) => {
 
   try {
     const payload = jwt.verify(token, ACCESS_SECRET);
-    if (payload.typ === 'access' && payload.id) {
+    if (payload.typ === 'access' && payload.id && (await sessionAlive(payload))) {
       const user = await prisma.user.findUnique({
         where: { id: payload.id },
         select: {

@@ -19,6 +19,9 @@ const serialize = (i, now = Date.now()) => ({
   error: i.error ?? null,
 });
 
+// เลขล็อกของ pg_advisory_xact_lock สำหรับขั้นตอนเริ่มด่าน
+const START_LOCK = 7001;
+
 const include = { lab: { select: { title: true, timeoutMin: true } } };
 
 class InstancesService {
@@ -66,27 +69,52 @@ class InstancesService {
       });
     }
 
-    // จำกัดจำนวนด่านที่รันพร้อมกันทั้งระบบ กันเครื่องเต็ม
-    const maxInstances = Number(process.env.MAX_INSTANCES || 20);
-    if ((await prisma.labInstance.count({ where: { status: { in: ACTIVE_STATUSES } } })) >= maxInstances) {
-      throw new AppError(503, 'CAPACITY_FULL', 'ตอนนี้มีผู้เล่นเปิดด่านเต็มแล้ว กรุณารอสักครู่แล้วลองใหม่');
-    }
-
     const config = resolveConfig(lab.slots, lab.config);
     // โหมด docker สุ่ม flag ใหม่ทุกครั้งที่เริ่มด่าน (โหมด dev ใช้ flag ของด่าน)
     const perInstance = process.env.INSTANCE_DRIVER === 'docker';
     const flag = perInstance ? `PETBUG{${crypto.randomBytes(12).toString('hex')}}` : lab.flag;
     const subdomain = newSubdomain(randomId());
-    const created = await prisma.labInstance.create({
-      data: {
-        userId: user.id,
-        labId,
-        subdomain,
-        flag: perInstance ? flag : null,
-        expiresAt: new Date(Date.now() + lab.timeoutMin * 60_000),
-      },
-      include,
-    });
+    const maxInstances = Number(process.env.MAX_INSTANCES || 20);
+
+    // เช็คโควตา + สร้างแถวภายใต้ advisory lock เดียว กันคำขอที่ยิงพร้อมกันลอดเช็คไปได้
+    // (ตัวกันสุดท้ายคือ unique index บางส่วนใน DB: หนึ่งผู้ใช้มีอินสแตนซ์ที่ใช้งานได้ไม่เกินหนึ่งตัว)
+    let created;
+    try {
+      created = await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${START_LOCK})`;
+        const running = await tx.labInstance.findFirst({
+          where: { userId: user.id, status: { in: ACTIVE_STATUSES }, expiresAt: { gt: new Date() } },
+          include,
+        });
+        if (running) return { existing: running };
+        const total = await tx.labInstance.count({ where: { status: { in: ACTIVE_STATUSES } } });
+        if (total >= maxInstances) {
+          throw new AppError(503, 'CAPACITY_FULL', 'ตอนนี้มีผู้เล่นเปิดด่านเต็มแล้ว กรุณารอสักครู่แล้วลองใหม่');
+        }
+        return {
+          row: await tx.labInstance.create({
+            data: {
+              userId: user.id,
+              labId,
+              subdomain,
+              flag: perInstance ? flag : null,
+              expiresAt: new Date(Date.now() + lab.timeoutMin * 60_000),
+            },
+            include,
+          }),
+        };
+      });
+    } catch (err) {
+      if (err?.code === 'P2002') throw conflict('มีด่านที่กำลังเริ่มอยู่แล้ว กรุณารอสักครู่', 'INSTANCE_EXISTS');
+      throw err;
+    }
+    if (created.existing) {
+      if (created.existing.labId === labId) return serialize(created.existing);
+      throw conflict('คุณมีอีกด่านที่กำลังรันอยู่ หยุดด่านนั้นก่อนจึงจะเริ่มด่านใหม่ได้', 'OTHER_INSTANCE_RUNNING', {
+        instance: serialize(created.existing),
+      });
+    }
+    created = created.row;
 
     try {
       const { containerId } = await getLauncher().start({

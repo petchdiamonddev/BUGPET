@@ -109,6 +109,8 @@ class AdminController {
 
     const target = await prisma.user.findUnique({ where: { id } });
     if (!target) throw notFound('ไม่พบผู้ใช้งานรายนี้');
+    // แอดมินด้วยกันแตะต้องกันไม่ได้ (เหมือนลบ/รีเซ็ตรหัสผ่าน) กันบัญชีแอดมินหนึ่งบัญชีที่ถูกยึดไปล้างแอดมินคนอื่น
+    if (target.role === 'ADMIN') throw badRequest('ไม่สามารถแก้สิทธิ์หรือระงับบัญชี ADMIN ผ่านหน้าจัดการได้ ต้องให้ผู้ดูแลเซิร์ฟเวอร์แก้ในฐานข้อมูลโดยตรง', 'ADMIN_PROTECTED');
 
     const updatedUser = await prisma.user.update({
       where: { id },

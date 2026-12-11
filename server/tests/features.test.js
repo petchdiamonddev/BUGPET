@@ -12,6 +12,8 @@ const matchInst = (i, w) =>
   (w.id === undefined || i.id === w.id);
 
 const fakePrisma = {
+  $executeRaw: async () => 0,
+  $transaction: async (fn) => (typeof fn === 'function' ? fn(fakePrisma) : Promise.all(fn)),
   lab: { findUnique: async ({ where }) => db.labs.get(where.id) ?? null },
   labInstance: {
     count: async () => 0,

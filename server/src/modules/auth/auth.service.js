@@ -181,7 +181,7 @@ class AuthService {
     // ออก Access Token และ Refresh Token (1 อุปกรณ์ = 1 เซสชัน)
     await makeRoomForSession(user.id);
     const sessionId = crypto.randomUUID();
-    const accessToken = signAccessToken(user);
+    const accessToken = signAccessToken(user, sessionId);
     const refreshToken = signRefreshToken(user, sessionId);
 
     await prisma.refreshSession.create({
@@ -249,7 +249,7 @@ class AuthService {
       throw new AppError(401, 'SESSION_REUSE_DETECTED', 'ตรวจพบความผิดปกติของเซสชัน กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
     }
 
-    const accessToken = signAccessToken(user);
+    const accessToken = signAccessToken(user, session.id);
 
     if (decision === 'GRACE') {
       return { user: safeUser(user), accessToken, refreshToken: null };
