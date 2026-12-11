@@ -110,3 +110,12 @@ migration ชุดเก่าสร้างไม่ครบ (ขาดต�
 
 - `cd server && npm test` — unit/http test (mock DB)
 - `cd server && npm run test:security` — ยิงเข้า server จริง 137 ข้อ (JWT ปลอม, refresh reuse, IDOR, mass assignment, SQLi/XSS, อัปโหลดไฟล์อันตราย/decompression bomb, rate limit, แบนบัญชี ฯลฯ) ใช้กับ DB ทดสอบเท่านั้น และควรรีสตาร์ท server ก่อนรันทุกครั้ง (ใช้เวลา ~1.5 นาที)
+
+## การดูแลระบบ (operations)
+
+- สำรองฐานข้อมูล: `./scripts/backup.sh` (เก็บ 14 วันใน `backups/` ตั้ง `KEEP_DAYS` เปลี่ยนได้ ตั้ง cron ให้รันทุกคืน) กู้ด้วย `./scripts/restore.sh backups/<ไฟล์>.sql.gz` **ต้องลองกู้ในเครื่องทดสอบสักครั้งก่อนเชื่อถือ** สคริปต์ยังไม่เคยรันกับ Docker จริง
+- `GET /api/ready` เช็กว่าต่อ DB ได้ (ใช้เป็น healthcheck ของ server) ส่วน `/api/health` ตอบแค่ว่าโปรเซสยังอยู่
+- CI (`.github/workflows/ci.yml`) รัน test, build และ docker build ทุก PR
+- nginx จำกัด body 3 MB และใส่ security headers (CSP ฯลฯ) จาก `client/security-headers.conf` ถ้าเพิ่มสคริปต์หรือฟอนต์จากภายนอกต้องแก้ CSP ที่นั่น (ยังไม่เคยลองในเบราว์เซอร์จริงผ่าน nginx)
+- ลบผู้ใช้/แบน/ลบหรือปิดด่าน จะปิดคอนเทนเนอร์ที่ผู้ใช้หรือด่านนั้นรันอยู่ด้วย
+- rate limit ส่ง flag นับต่อผู้ใช้ ส่วน refresh นับต่ออุปกรณ์ (แฮช cookie)

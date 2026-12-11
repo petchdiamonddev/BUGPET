@@ -122,6 +122,13 @@ class InstancesService {
     return serialize(updated);
   }
 
+  // ปิดอินสแตนซ์ที่ยังรันอยู่ของผู้ใช้หรือของด่าน (เรียกก่อนลบ/แบน/ปิดด่าน ไม่งั้นคอนเทนเนอร์จะค้าง)
+  async stopWhere(where, reason) {
+    const active = await prisma.labInstance.findMany({ where: { ...where, status: { in: ACTIVE_STATUSES } } });
+    for (const instance of active) await this.stopInstance(instance, reason);
+    return active.length;
+  }
+
   // เรียกเป็นรอบ ๆ จาก server.js: ปิดอินสแตนซ์ที่หมดเวลา และที่คอนเทนเนอร์ตายไปแล้ว
   async reap() {
     const active = await prisma.labInstance.findMany({ where: { status: { in: ACTIVE_STATUSES } } });

@@ -14,6 +14,7 @@ import { levelFromPoints } from '../../utils/level.js';
 import { randomAvatar } from '../avatars/avatar.rules.js';
 import { TERMS_VERSION } from '../../config/legal.js';
 import { logger } from '../../config/logger.js';
+import { instancesService } from '../instances/instances.service.js';
 import { cleanDisplayName, cleanLocation, cleanWebsite } from './profile.rules.js';
 
 const USERNAME_REGEX = /^[a-zA-Z0-9_.-]{3,24}$/;
@@ -436,6 +437,7 @@ class AuthService {
     if (!(await bcrypt.compare(String(password || ''), user.password))) {
       throw new AppError(400, 'WRONG_PASSWORD', 'รหัสผ่านไม่ถูกต้อง');
     }
+    await instancesService.stopWhere({ userId }, 'USER_DELETED');
     await prisma.user.delete({ where: { id: userId } });
     return true;
   }
