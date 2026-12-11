@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 
 // ล็อกอินพลาดซ้ำ: นับเฉพาะคำขอที่ไม่สำเร็จ แยกตาม IP + ชื่อผู้ใช้
@@ -50,9 +51,19 @@ export const registerLimiter = rateLimit({
 });
 
 // จำกัดการ Refresh Token: ไม่เกิน 30 ครั้งต่อ 15 นาที
+// นับต่ออุปกรณ์ (แฮชของ refresh cookie) ไม่ใช่ต่อ IP เพื่อไม่ให้คนใน wifi เดียวกันบล็อกกัน
+// คำขอที่ไม่มี cookie นับต่อ IP แบบเข้มกว่า
+const refreshKey = (req) => {
+  const token = req.cookies?.refreshToken;
+  return token
+    ? `t:${crypto.createHash('sha256').update(token).digest('hex').slice(0, 24)}`
+    : `ip:${ipKeyGenerator(req.ip)}`;
+};
+
 export const refreshLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 30,
+  max: 60,
+  keyGenerator: refreshKey,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -63,9 +74,11 @@ export const refreshLimiter = rateLimit({
 });
 
 // ป้องกัน Brute-forcing Flag: ส่ง Flag ได้ไม่เกิน 10 ครั้งต่อ 1 นาที
+// นับต่อผู้ใช้ (route นี้ผ่าน authenticate มาก่อน) ไม่ใช่ต่อ IP
 export const submitFlagLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 10,
+  keyGenerator: (req) => (req.user?.id ? `u:${req.user.id}` : `ip:${ipKeyGenerator(req.ip)}`),
   standardHeaders: true,
   legacyHeaders: false,
   message: {

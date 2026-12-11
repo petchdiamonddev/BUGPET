@@ -4,6 +4,7 @@ import { notFound, conflict } from '../../utils/errors.js';
 import { serializeLab } from '../../utils/format.js';
 import { recalcUserPoints } from '../../utils/points.js';
 import { resolveConfig } from '../instances/slots.js';
+import { instancesService } from '../instances/instances.service.js';
 
 const solverIdsOf = async (labId) => {
   const solves = await prisma.solve.findMany({ where: { labId }, select: { userId: true } });
@@ -184,6 +185,7 @@ class LabsService {
     const lab = await prisma.lab.findUnique({ where: { id } });
     if (!lab) throw notFound('ไม่พบโจทย์แล็บที่ต้องการแก้ไข');
 
+    if (lab.isActive) await instancesService.stopWhere({ labId: id }, 'LAB_DISABLED');
     const updated = await prisma.lab.update({
       where: { id },
       data: { isActive: !lab.isActive },
@@ -197,6 +199,7 @@ class LabsService {
     if (!lab) throw notFound('ไม่พบโจทย์แล็บที่ต้องการลบ');
 
     const solverIds = await solverIdsOf(id);
+    await instancesService.stopWhere({ labId: id }, 'LAB_DELETED');
     await prisma.lab.delete({ where: { id } });
     await recalcUserPoints(solverIds);
 

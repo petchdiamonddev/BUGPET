@@ -9,6 +9,8 @@ const users = { 1: { id: 1, username: 'u', email: 'u@x.io', role: 'USER', points
 const lab = { id: 1, points: 100, hints: ['h1'], isActive: true, timeoutMin: 60, dockerImage: 'i:1', flag: 'F', slots: {}, config: {} };
 const logs = [];
 const fakePrisma = {
+  $executeRaw: async () => 0,
+  $transaction: async (fn) => (typeof fn === 'function' ? fn(fakePrisma) : Promise.all(fn)),
   user: { findUnique: async ({ where }) => users[where.id] ?? null },
   lab: { findUnique: async () => lab },
   hintUnlock: { findMany: async () => [], upsert: async () => {}, count: async () => 0 },
@@ -16,8 +18,9 @@ const fakePrisma = {
   labInstance: {
     create: async ({ data }) => ({ id: 'i1', status: 'STARTING', startedAt: new Date(), error: null, lab: { title: 'A' }, ...data }),
     update: async ({ data }) => ({ id: 'i1', labId: 1, subdomain: 'lab-x', startedAt: new Date(), expiresAt: new Date(Date.now() + 3600e3), error: null, lab: { title: 'A' }, ...data }),
-    findFirst: async () => null, groupBy: async () => [{ status: 'RUNNING', _count: { _all: 2 } }] },
-  refreshSession: { findMany: async () => [{ id: 's1', userAgent: 'ua', createdAt: new Date(), rotatedAt: null }] },
+    findFirst: async () => null, count: async () => 0, groupBy: async () => [{ status: 'RUNNING', _count: { _all: 2 } }] },
+  // เซสชันของเทสต์: sid = `s<userId>` ผูกกับผู้ใช้เดียวกันเสมอ
+  refreshSession: { findUnique: async ({ where }) => (where.id.startsWith('s') ? { userId: Number(where.id.slice(1)), expiresAt: new Date(Date.now() + 3600e3) } : null), findMany: async () => [{ id: 's1', userAgent: 'ua', createdAt: new Date(), rotatedAt: null }] },
   auditLog: { count: async () => 1, findMany: async () => [{ id: 1, action: 'lab.create' }], create: async ({ data }) => logs.push(data) },
   $queryRaw: async () => 1,
 };
@@ -33,7 +36,7 @@ after(() => server.close());
 const call = async (path, { user, method = 'GET', body } = {}) => {
   const res = await fetch(base + path, {
     method,
-    headers: { 'content-type': 'application/json', ...(user ? { authorization: `Bearer ${signAccessToken(user)}` } : {}) },
+    headers: { 'content-type': 'application/json', ...(user ? { authorization: `Bearer ${signAccessToken(user, `s${user.id}`)}` } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   return { status: res.status, json: await res.json() };
@@ -163,7 +166,7 @@ test('การเปิดดูข้อมูลผู้ใช้โดย�
 });
 
 test('อัปโหลดรูปประจำตัว: ต้องล็อกอิน ชนิดไฟล์ต้องถูกต้อง และดูรูปไม่มีจริงได้ 404', async () => {
-  const put = (headers, user) => fetch(base + '/api/users/me/avatar', { method: 'PUT', headers: { ...headers, ...(user ? { authorization: `Bearer ${signAccessToken(user)}` } : {}) }, body: 'x' });
+  const put = (headers, user) => fetch(base + '/api/users/me/avatar', { method: 'PUT', headers: { ...headers, ...(user ? { authorization: `Bearer ${signAccessToken(user, `s${user.id}`)}` } : {}) }, body: 'x' });
   assert.equal((await put({ 'content-type': 'image/png' })).status, 401);
   assert.equal((await put({ 'content-type': 'text/html' }, users[1])).status, 415);
   assert.equal((await put({ 'content-type': 'image/png' }, users[1])).status, 400);
@@ -185,4 +188,25 @@ test('PATCH /auth/me แก้ avatar ไม่ได้ (เปลี่ยน�
   const res = await call('/api/auth/me', { method: 'PATCH', user: users[1], body: { bio: 'x', avatar: 'p:1:2', avatarGenerated: 'p:9:9' } });
   assert.equal(res.status, 200);
   assert.ok(!('avatar' in data) && !('avatarGenerated' in data), JSON.stringify(data));
+});
+
+test('access token ต้องผูกกับเซสชันที่ยังอยู่: ไม่มี sid / เซสชันถูกยกเลิก ใช้ไม่ได้ และไม่รับจาก cookie', async () => {
+  const user = users[1];
+  const get = (headers) => fetch(base + '/api/auth/me', { headers }).then((r) => r.status);
+  const good = signAccessToken(user, 's1');
+  assert.equal(await get({ authorization: `Bearer ${good}` }), 200);
+  assert.equal(await get({ authorization: `Bearer ${signAccessToken(user)}` }), 401); // ไม่มี sid
+  assert.equal(await get({ authorization: `Bearer ${signAccessToken(user, 'x-revoked')}` }), 401); // เซสชันไม่มีแล้ว
+  assert.equal(await get({ authorization: `Bearer ${signAccessToken(user, 's2')}` }), 401); // sid ของคนอื่น
+  assert.equal(await get({ cookie: `accessToken=${good}; token=${good}` }), 401); // cookie ไม่ใช่ช่องทางยืนยันตัวตน
+});
+
+test('แอดมินแก้สิทธิ์/แบนแอดมินคนอื่นไม่ได้', async () => {
+  const patch = (id, body) => call(`/api/admin/users/${id}`, { user: users[2], method: 'PATCH', body });
+  fakePrisma.user.findUnique = async ({ where }) => users[where.id] ?? null; // เทสต์ก่อนหน้าแทนที่ไว้
+  users[3] = { id: 3, username: 'a3', email: 'a3@x.io', role: 'ADMIN', points: 0, isBanned: false };
+  const r = await patch(3, { isBanned: true });
+  assert.equal(r.status, 400, JSON.stringify(r.json));
+  assert.equal(r.json.code, 'ADMIN_PROTECTED');
+  assert.equal((await patch(3, { role: 'USER' })).json.code, 'ADMIN_PROTECTED');
 });

@@ -59,3 +59,20 @@ test('ชื่อผู้ใช้ตัวพิมพ์เล็ก/ให�
     close();
   }
 });
+
+test('ส่ง flag: นับต่อผู้ใช้ ไม่ใช่ต่อ IP (คนละบัญชีบน IP เดียวกันไม่บล็อกกัน)', async () => {
+  const { submitFlagLimiter } = await import('../src/middlewares/rateLimiter.middleware.js');
+  const app = express();
+  app.use((req, res, next) => { req.user = { id: Number(req.get('x-user')) }; next(); });
+  app.post('/submit', submitFlagLimiter, (req, res) => res.json({}));
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
+  const hit = async (user) =>
+    (await fetch(`http://127.0.0.1:${server.address().port}/submit`, { method: 'POST', headers: { 'x-user': String(user) } })).status;
+  try {
+    for (let i = 0; i < 10; i++) assert.equal(await hit(1), 200);
+    assert.equal(await hit(1), 429);
+    assert.equal(await hit(2), 200);
+  } finally {
+    server.close();
+  }
+});
