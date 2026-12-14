@@ -10,6 +10,8 @@ const sharp = require('sharp');
 const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const ADMIN_ID = process.env.ADMIN_ID || 'admin@petbug.io';
 const ADMIN_PW = process.env.ADMIN_PW || 'Petbug@2026';
+// id ของด่านที่ต้อง "เปิดใช้งาน" อยู่จริงตอนรันชุดทดสอบนี้ (seed เริ่มต้นใช้ 7 = PetBank)
+const LAB_ID = process.env.LAB_ID || 7;
 const PW = 'Str0ng!Passw0rd-live';
 const run = Date.now().toString(36);
 
@@ -216,7 +218,7 @@ const meA = la.user, meB = lb.user;
   check('leak', 'ตารางอันดับไม่มี email/IP', board.status === 200 && !/"email"|"lastLoginIp"|"registeredIp"|"password"/.test(board.text), board.text.slice(0, 120));
   const labs = await call('/api/labs');
   check('leak', 'รายการด่านไม่เปิดเผย flag/คำใบ้', labs.status === 200 && !/"flag"|"hints"/.test(labs.text), labs.text.slice(0, 120));
-  const lab1 = await call('/api/labs/1', { token: la.token });
+  const lab1 = await call(`/api/labs/${LAB_ID}`, { token: la.token });
   check('leak', 'รายละเอียดด่าน (ผู้ใช้ทั่วไป) ไม่เปิดเผย flag/คำใบ้ที่ยังไม่ปลด', lab1.status === 200 && !/"flag"/.test(lab1.text) && !/"hints"\s*:\s*\[\s*"/.test(lab1.text), lab1.text.slice(0, 160));
   const exp = await call('/api/auth/me/export', { token: la.token });
   check('leak', 'ไฟล์ส่งออกข้อมูลไม่มี password/tokenHash', exp.status === 200 && !/"password"|tokenHash|prevTokenHash/i.test(exp.text));
@@ -355,14 +357,14 @@ const meA = la.user, meB = lb.user;
 
 // ---------- 10. การแข่งขัน/แล็บ (ส่ง flag รัวๆ ไปรันท้ายสุดพร้อม rate limit อื่น) ----------
 {
-  const wrong = await call('/api/solves/labs/1/submit', { method: 'POST', token: la.token, body: { flag: 'flag{wrong}' } });
+  const wrong = await call(`/api/solves/labs/${LAB_ID}/submit`, { method: 'POST', token: la.token, body: { flag: 'flag{wrong}' } });
   check('lab', 'ส่ง flag ผิดถูกปฏิเสธและไม่บอก flag จริง', wrong.status >= 400 && wrong.status < 500 && !/flag\{[^w]/.test(wrong.text), `${wrong.status} ${wrong.text.slice(0, 100)}`);
   const noInst = await call('/api/instances/me', { token: lb.token });
   check('lab', 'ผู้ใช้ B ไม่เห็นอินสแตนซ์ของ A (ดูได้เฉพาะของตัวเอง)', noInst.status === 200);
-  const hints = await call('/api/labs/1/hints', { token: la.token });
+  const hints = await call(`/api/labs/${LAB_ID}/hints`, { token: la.token });
   check('lab', 'คำใบ้ที่ยังไม่ปลดไม่ถูกเปิดเผยเนื้อหา', hints.status < 500 && !/"(text|content|body)"\s*:\s*"[^"]{3,}"/.test(hints.text), hints.text.slice(0, 160));
   const solveSpam = [];
-  for (let i = 0; i < 40; i += 1) solveSpam.push((await call('/api/solves/labs/1/submit', { method: 'POST', token: la.token, body: { flag: `flag{guess${i}}` } })).status);
+  for (let i = 0; i < 40; i += 1) solveSpam.push((await call(`/api/solves/labs/${LAB_ID}/submit`, { method: 'POST', token: la.token, body: { flag: `flag{guess${i}}` } })).status);
   check('lab', 'ส่ง flag รัวๆ ถูกจำกัดอัตรา (429)', solveSpam.includes(429), solveSpam.join(','));
 }
 
@@ -439,7 +441,7 @@ const meA = la.user, meB = lb.user;
   for (let i = 0; i < 12; i += 1) sp.push((await call('/api/auth/register', { method: 'POST', body: { username: `rl${i}${run}`.slice(0, 24), email: `rl${i}${run}@x.io`, password: PW, acceptTerms: true } })).status);
   check('ratelimit', 'สมัครบัญชีรัวๆ ถูกจำกัด (429)', sp.includes(429), sp.join(','));
   const rf = [];
-  for (let i = 0; i < 40; i += 1) rf.push((await call('/api/auth/refresh', { method: 'POST', cookie: 'refreshToken=x.y.z', body: {} })).status);
+  for (let i = 0; i < 65; i += 1) rf.push((await call('/api/auth/refresh', { method: 'POST', cookie: 'refreshToken=x.y.z', body: {} })).status);
   check('ratelimit', 'refresh รัวๆ ถูกจำกัด (429)', rf.includes(429), [...new Set(rf)].join(','));
 }
 

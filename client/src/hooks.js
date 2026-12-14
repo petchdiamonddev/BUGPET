@@ -24,3 +24,11 @@ export function useDebounced(value, ms = 300) {
   }, [value, ms]);
   return v;
 }
+
+export const SITE_NAME = 'BUGPET';
+// ตั้งชื่อแท็บ/หน้าให้แตกต่างกันทุกหน้า (WCAG 2.4.2) ส่ง null เพื่อใช้ชื่อเว็บเฉย ๆ
+export function useTitle(title) {
+  useEffect(() => {
+    document.title = title ? `${title} — ${SITE_NAME}` : `${SITE_NAME} — ห้องแล็บฝึกความปลอดภัยเว็บ`;
+  }, [title]);
+}

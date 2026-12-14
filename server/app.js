@@ -18,6 +18,7 @@ import adminRoutes from './src/modules/admin/admin.routes.js';
 import { AppError } from './src/utils/errors.js';
 import { logger } from './src/config/logger.js';
 import { assertEnv } from './src/config/env.js';
+import { prisma } from './src/config/prisma.js';
 
 assertEnv();
 
@@ -82,6 +83,16 @@ app.get('/', (req, res) => {
 
 app.get('/api/health', (req, res) => {
   res.status(200).json({ status: 'ok', uptimeSec: Math.round(process.uptime()) });
+});
+
+// พร้อมรับงานจริงไหม: เช็กว่าต่อฐานข้อมูลได้ (ใช้กับ monitor และ healthcheck ของ compose)
+app.get('/api/ready', async (req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.status(200).json({ status: 'ready' });
+  } catch {
+    res.status(503).json({ status: 'db_unavailable' });
+  }
 });
 
 // Mount Routes

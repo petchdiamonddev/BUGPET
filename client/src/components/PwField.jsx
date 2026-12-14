@@ -12,11 +12,11 @@ export function PwField({ id, label, value, onChange, error, auto, placeholder, 
     <div>
       <label className="l" htmlFor={id}>{label}</label>
       <div className="pwbox">
-        <input id={id} className={`in${error ? ' bad' : ''}`} type={show ? 'text' : 'password'} autoComplete={auto} value={value} onChange={onChange} placeholder={placeholder} aria-invalid={!!error} aria-describedby={describedBy} autoFocus={autoFocus} onKeyUp={(e) => setCaps(e.getModifierState?.('CapsLock') ?? false)} onBlur={() => setCaps(false)} />
+        <input id={id} className={`in${error ? ' bad' : ''}`} type={show ? 'text' : 'password'} autoComplete={auto} value={value} onChange={onChange} placeholder={placeholder} aria-invalid={!!error} aria-describedby={[error ? `${id}-err` : null, describedBy].filter(Boolean).join(' ') || undefined} autoFocus={autoFocus} onKeyUp={(e) => setCaps(e.getModifierState?.('CapsLock') ?? false)} onBlur={() => setCaps(false)} />
         <button type="button" onClick={flip} aria-label={show ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}>{show ? <EyeOff size={16} /> : <Eye size={16} />}</button>
       </div>
       {caps && <div className="help" role="status">Caps Lock เปิดอยู่</div>}
-      {error && <div className="err">{error}</div>}
+      {error && <div className="err" id={`${id}-err`}>{error}</div>}
     </div>
   );
 }

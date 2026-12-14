@@ -123,11 +123,14 @@ model Lab {
   solves      Solve[]
 }
 
+// หมายเหตุ: มี unique index บางส่วน LabInstance_one_active_per_user (เขียนเป็น SQL ในไมเกรชัน) Prisma ไม่รู้จัก ห้ามลบเมื่อ migrate
 model LabInstance {
   id          String         @id @default(cuid())
   userId      Int
   labId       Int
   containerId String?
+  // flag เฉพาะอินสแตนซ์นี้ (สุ่มใหม่ทุกครั้งที่เริ่มด่าน) ใช้ตรวจคำตอบแทน Lab.flag เมื่อรันด้วย docker
+  flag        String?
   subdomain   String         @unique
   status      InstanceStatus @default(STARTING)
   startedAt   DateTime       @default(now())

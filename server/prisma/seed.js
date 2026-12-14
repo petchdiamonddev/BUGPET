@@ -1,5 +1,6 @@
 import { prisma } from '../src/config/prisma.js';
 import bcrypt from 'bcrypt';
+import crypto from 'node:crypto';
 import { INITIAL_BADGES } from '../src/modules/badges/badges.service.js';
 
 const DEMO_PASSWORD = process.env.SEED_PASSWORD || 'Petbug@2026';
@@ -74,6 +75,59 @@ const demoLabs = [
     timeoutMin: 90,
     tags: ['XXE', 'SSRF', 'File Disclosure'],
   },
+  // ด่านจริงที่รันเป็นคอนเทนเนอร์ได้ (สร้าง image ด้วย scripts/build-labs.sh) flag สุ่มใหม่ทุกครั้งที่เริ่มด่าน
+  {
+    title: "PetBank — ธนาคารจำลอง",
+    description:
+      'ธนาคารจำลอง PetBank มีระบบแลกโค้ดโบนัสเงินฝาก โอนเงิน ดูสลิป และกู้คืนบัญชีด้วย OTP ในด่านนี้มีช่องโหว่ซ่อนอยู่หนึ่งจุด\n\nภารกิจ:\n1. สมัครบัญชีและสำรวจฟังก์ชันของธนาคาร\n2. หาจุดที่ระบบเชื่อข้อมูลหรือจังหวะเวลามากเกินไป\n3. ใช้ช่องโหว่นั้นเพื่ออ่านหรือปลดล็อก Flag',
+    difficulty: 'MEDIUM',
+    dockerImage: 'petbug/lab-bank:latest',
+    points: 200,
+    timeoutMin: 60,
+    tags: ["Race Condition", "Business Logic", "Web"],
+    slots: {"voucher": ["secure", "race_condition"], "statement": ["secure", "idor"], "transfer_csrf": ["secure", "csrf"], "otp": ["secure", "weak_otp"]},
+    config: {"voucher": "race_condition"},
+    runnable: true,
+  },
+  {
+    title: "Conduit — บล็อกเมืองหลวง SQL Injection",
+    description:
+      'เว็บบล็อก Conduit มีช่องค้นหาบทความ ในด่านนี้การค้นหามีช่องโหว่ SQL Injection\n\nภารกิจ:\n1. ทดลองใส่ข้อมูลแปลก ๆ ในช่องค้นหา\n2. ตรวจว่าผลลัพธ์เปลี่ยนไปอย่างไร\n3. ดึงข้อมูลลับจากฐานข้อมูลเพื่อหา Flag',
+    difficulty: 'EASY',
+    dockerImage: 'petbug/lab-conduit:latest',
+    points: 100,
+    timeoutMin: 45,
+    tags: ["SQLi", "OWASP Top 10", "Web"],
+    slots: {"search": ["secure", "sqli"], "article_access": ["secure", "idor"], "profile_update": ["secure", "mass_assignment"], "jwt": ["secure", "weak_secret"]},
+    config: {"search": "sqli"},
+    runnable: true,
+  },
+  {
+    title: "PetShop — ร้านค้าออนไลน์ SQL Injection",
+    description:
+      'ร้านค้าออนไลน์ PetShop มีหน้าค้นหาสินค้า ในด่านนี้การค้นหามีช่องโหว่ SQL Injection\n\nภารกิจ:\n1. ค้นหาสินค้าและสังเกต request ที่ส่งไป\n2. แทรกคำสั่ง SQL ผ่านช่องค้นหา\n3. ดึงข้อมูลลับของระบบเพื่อหา Flag',
+    difficulty: 'EASY',
+    dockerImage: 'petbug/lab-ecommerce:latest',
+    points: 100,
+    timeoutMin: 45,
+    tags: ["SQLi", "E-Commerce", "OWASP Top 10"],
+    slots: {"product_search": ["secure", "sqli"], "order_access": ["secure", "idor"], "checkout": ["secure", "price_tampering"], "reviews": ["secure", "stored_xss"]},
+    config: {"product_search": "sqli"},
+    runnable: true,
+  },
+  {
+    title: "Todo Ops — Command Injection",
+    description:
+      'ระบบจัดการงาน Todo มีเครื่องมือตรวจสอบเครือข่าย (Ping) สำหรับผู้ดูแล ในด่านนี้ฟังก์ชันนี้ประกอบคำสั่งจาก input โดยตรง\n\nภารกิจ:\n1. ทดสอบช่องกรอกโฮสต์ในหน้า diagnostics\n2. ใช้ตัวคั่นคำสั่งเพื่อรันคำสั่งของระบบ\n3. อ่านไฟล์ Flag ในเครื่องเป้าหมาย',
+    difficulty: 'HARD',
+    dockerImage: 'petbug/lab-todo:latest',
+    points: 300,
+    timeoutMin: 90,
+    tags: ["RCE", "Command Injection", "Web"],
+    slots: {"diagnostics": ["secure", "cmd_injection"], "link_preview": ["secure", "ssrf"], "export": ["secure", "path_traversal"], "template": ["secure", "ssti"]},
+    config: {"diagnostics": "cmd_injection"},
+    runnable: true,
+  },
 ];
 
 async function main() {
@@ -116,17 +170,22 @@ async function main() {
   );
 
   // 3. Seed Labs
-  for (const lab of demoLabs) {
+  for (const { runnable, ...lab } of demoLabs) {
     const existing = await prisma.lab.findFirst({
       where: { title: lab.title },
     });
-    if (existing) {
-      await prisma.lab.update({ where: { id: existing.id }, data: lab });
+    if (runnable) {
+      // ด่านจริง: Lab.flag เป็นค่าสุ่มที่ไม่มีใครรู้ (flag ที่ใช้ตรวจจริงสุ่มต่ออินสแตนซ์) ไม่เขียนทับของเดิม
+      if (existing) await prisma.lab.update({ where: { id: existing.id }, data: lab });
+      else await prisma.lab.create({ data: { ...lab, flag: `PETBUG{${crypto.randomBytes(16).toString('hex')}}` } });
+    } else if (existing) {
+      // ด่านตัวอย่างที่ยังไม่มี image จริง: ปิดไว้ ไม่งั้นผู้เล่นกดเริ่มแล้วได้หน้า nginx เปล่า
+      await prisma.lab.update({ where: { id: existing.id }, data: { ...lab, isActive: false } });
     } else {
-      await prisma.lab.create({ data: lab });
+      await prisma.lab.create({ data: { ...lab, isActive: false } });
     }
   }
-  console.log(`Labs seeded: ${demoLabs.length}`);
+  console.log(`Labs seeded: ${demoLabs.length} (ด่านตัวอย่างที่ยังไม่มี image ถูกปิดไว้)`);
 
   console.log('--- SEEDING COMPLETED ---');
 }

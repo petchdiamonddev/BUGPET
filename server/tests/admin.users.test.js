@@ -24,6 +24,7 @@ const fakePrisma = {
     findMany: async ({ where }) => db.solves.filter((s) => s.userId === where.userId).map((s) => ({ lab: { points: s.points } })),
   },
   userBadge: { findMany: async () => [{ badge: { points: 50 } }] },
+  labInstance: { findMany: async () => [] },
 };
 
 mock.module('../src/config/prisma.js', { namedExports: { prisma: fakePrisma } });

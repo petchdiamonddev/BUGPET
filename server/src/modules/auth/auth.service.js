@@ -14,6 +14,7 @@ import { levelFromPoints } from '../../utils/level.js';
 import { randomAvatar } from '../avatars/avatar.rules.js';
 import { TERMS_VERSION } from '../../config/legal.js';
 import { logger } from '../../config/logger.js';
+import { instancesService } from '../instances/instances.service.js';
 import { cleanDisplayName, cleanLocation, cleanWebsite } from './profile.rules.js';
 
 const USERNAME_REGEX = /^[a-zA-Z0-9_.-]{3,24}$/;
@@ -180,7 +181,7 @@ class AuthService {
     // ออก Access Token และ Refresh Token (1 อุปกรณ์ = 1 เซสชัน)
     await makeRoomForSession(user.id);
     const sessionId = crypto.randomUUID();
-    const accessToken = signAccessToken(user);
+    const accessToken = signAccessToken(user, sessionId);
     const refreshToken = signRefreshToken(user, sessionId);
 
     await prisma.refreshSession.create({
@@ -248,7 +249,7 @@ class AuthService {
       throw new AppError(401, 'SESSION_REUSE_DETECTED', 'ตรวจพบความผิดปกติของเซสชัน กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
     }
 
-    const accessToken = signAccessToken(user);
+    const accessToken = signAccessToken(user, session.id);
 
     if (decision === 'GRACE') {
       return { user: safeUser(user), accessToken, refreshToken: null };
@@ -436,6 +437,7 @@ class AuthService {
     if (!(await bcrypt.compare(String(password || ''), user.password))) {
       throw new AppError(400, 'WRONG_PASSWORD', 'รหัสผ่านไม่ถูกต้อง');
     }
+    await instancesService.stopWhere({ userId }, 'USER_DELETED');
     await prisma.user.delete({ where: { id: userId } });
     return true;
   }

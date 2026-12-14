@@ -12,8 +12,12 @@ const matchInst = (i, w) =>
   (w.id === undefined || i.id === w.id);
 
 const fakePrisma = {
+  $executeRaw: async () => 0,
+  $transaction: async (fn) => (typeof fn === 'function' ? fn(fakePrisma) : Promise.all(fn)),
   lab: { findUnique: async ({ where }) => db.labs.get(where.id) ?? null },
   labInstance: {
+    count: async () => 0,
+    findMany: async ({ where }) => db.instances.filter((x) => (!where.userId || x.userId === where.userId) && (!where.labId || x.labId === where.labId) && where.status.in.includes(x.status)),
     findFirst: async ({ where }) => {
       const i = db.instances.filter((x) => matchInst(x, where)).at(-1);
       return i ? { ...i, lab: db.labs.get(i.labId) } : null;

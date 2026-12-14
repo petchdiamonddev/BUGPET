@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
 import { prisma } from '../../config/prisma.js';
 import { labsService } from '../labs/labs.service.js';
+import { instancesService } from '../instances/instances.service.js';
 import { logger } from '../../config/logger.js';
 import { notFound, badRequest } from '../../utils/errors.js';
 import { checkPassword } from '../../utils/password.js';
@@ -108,6 +109,8 @@ class AdminController {
 
     const target = await prisma.user.findUnique({ where: { id } });
     if (!target) throw notFound('ไม่พบผู้ใช้งานรายนี้');
+    // แอดมินด้วยกันแตะต้องกันไม่ได้ (เหมือนลบ/รีเซ็ตรหัสผ่าน) กันบัญชีแอดมินหนึ่งบัญชีที่ถูกยึดไปล้างแอดมินคนอื่น
+    if (target.role === 'ADMIN') throw badRequest('ไม่สามารถแก้สิทธิ์หรือระงับบัญชี ADMIN ผ่านหน้าจัดการได้ ต้องให้ผู้ดูแลเซิร์ฟเวอร์แก้ในฐานข้อมูลโดยตรง', 'ADMIN_PROTECTED');
 
     const updatedUser = await prisma.user.update({
       where: { id },
@@ -127,6 +130,7 @@ class AdminController {
 
     // หากสั่งแบน ให้ยกเลิกเซสชันทุกอุปกรณ์ของ User คนนั้นทันที
     if (isBanned === true) {
+      await instancesService.stopWhere({ userId: id }, 'USER_BANNED');
       await prisma.refreshSession.deleteMany({ where: { userId: id } });
     }
 
@@ -338,6 +342,8 @@ class AdminController {
     if (!target) throw notFound('ไม่พบผู้ใช้งานรายนี้');
     if (target.role === 'ADMIN') throw badRequest(ADMIN_PROTECTED_MESSAGE, 'ADMIN_PROTECTED');
 
+    // ปิดคอนเทนเนอร์ก่อน เพราะแถว instance จะถูกลบตาม cascade แล้วเราจะตามไม่เจอ
+    await instancesService.stopWhere({ userId: id }, 'USER_DELETED');
     // solves, badges, instances, sessions ถูกลบตามด้วย onDelete: Cascade
     await prisma.user.delete({ where: { id } });
 

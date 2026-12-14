@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Check, Copy, ExternalLink, Lightbulb, Lock, Square, Timer } from 'lucide-react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
-import { useFetch } from '../hooks.js';
+import { useFetch, useTitle } from '../hooks.js';
 import { DiffChip, BadgeIcon, tierClass, Loading, ErrorBox, useToast } from '../components/ui.jsx';
 import { useInstance, clock } from '../instance.jsx';
 import { fmt, dateTh } from '../util.js';
@@ -98,6 +98,7 @@ export default function LabDetail() {
   const { instance } = useInstance();
   const { toast } = useToast();
   const { data: lab, loading, error, reload } = useFetch(`/labs/${id}`, [user?.id]);
+  useTitle(lab?.title ?? 'ด่านทดสอบ');
   const [flag, setFlag] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);

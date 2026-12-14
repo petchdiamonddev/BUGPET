@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { Bug, BookOpen, Trophy, Award, User, Shield, LogOut, Lock, Home } from 'lucide-react';
 import { useAuth } from '../auth.jsx';
 import { useInstance, clock } from '../instance.jsx';
 import { Avatar } from './ui.jsx';
 import { fmt } from '../util.js';
+import { useTitle } from '../hooks.js';
 
 export const Logo = () => (
   <span className="logo"><span className="mark"><Bug size={19} /></span>BUGPET</span>
@@ -124,15 +125,50 @@ function Dock() {
   );
 }
 
+// ชื่อหน้าของเส้นทางคงที่ (เส้นทางที่ขึ้นกับข้อมูล เช่น /labs/:id ให้หน้านั้นตั้งเองด้วย useTitle)
+const TITLES = [
+  [/^\/$/, null],
+  [/^\/labs$/, 'ด่านทดสอบ'],
+  [/^\/leaderboard$/, 'ตารางอันดับ'],
+  [/^\/badges$/, 'เหรียญรางวัล'],
+  [/^\/terms$/, 'ข้อกำหนดการใช้งาน'],
+  [/^\/privacy$/, 'นโยบายความเป็นส่วนตัว'],
+  [/^\/cookies$/, 'นโยบายคุกกี้'],
+  [/^\/rules$/, 'กติกาการใช้ห้องแล็บ'],
+  [/^\/login$/, 'เข้าสู่ระบบ'],
+  [/^\/register$/, 'สมัครสมาชิก'],
+  [/^\/profile(\/|$)/, 'โปรไฟล์ของฉัน'],
+  [/^\/admin(\/|$)/, 'ผู้ดูแลระบบ'],
+];
+const DYNAMIC = /^\/(labs|players)\/[^/]+$/;
+
 export function Layout() {
   const { pathname } = useLocation();
+  const main = useRef(null);
+  const first = useRef(true);
+  const hit = TITLES.find(([re]) => re.test(pathname));
+  useTitle(DYNAMIC.test(pathname) ? undefined : hit ? hit[1] : 'ไม่พบหน้านี้');
   useEffect(() => {
     window.scrollTo(0, 0);
+    // ข้ามตอนโหลดครั้งแรก (ไม่แย่งโฟกัสจาก autofocus) แล้วย้ายโฟกัสไปหัวข้อหน้าใหม่ ให้ screen reader รู้ว่าหน้าเปลี่ยน
+    if (first.current) { first.current = false; return; }
+    const el = main.current;
+    if (!el || el.contains(document.activeElement)) return;
+    const h1 = el.querySelector('h1');
+    const target = h1 || el;
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
   }, [pathname]);
+  const skip = (e) => {
+    e.preventDefault();
+    main.current?.focus();
+    main.current?.scrollIntoView();
+  };
   return (
     <>
+      <a className="skip" href="#main" onClick={skip}>ข้ามไปที่เนื้อหาหลัก</a>
       <Nav />
-      <main className="wrap"><Outlet /></main>
+      <main className="wrap" id="main" tabIndex={-1} ref={main}><Outlet /></main>
       <Footer />
       <Dock />
       <Tabs />

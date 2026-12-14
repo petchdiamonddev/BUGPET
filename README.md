@@ -89,12 +89,11 @@ migration ชุดเก่าสร้างไม่ครบ (ขาดต�
 
 ## หมายเหตุ
 
-- เริ่ม/หยุด/ต่อเวลาด่านทำงานผ่าน `/api/instances` มี reaper ปิดตัวที่หมดเวลาทุก 1 นาที ตัวสร้างแบบ `docker` เขียนไว้แล้วแต่ยังไม่เคยรันกับ Docker จริง และ URL ของด่านต้องมี reverse proxy ชี้ซับโดเมนไปที่พอร์ตของคอนเทนเนอร์เอง
+- เริ่ม/หยุด/ต่อเวลาด่านทำงานผ่าน `/api/instances` มี reaper ปิดตัวที่หมดเวลาทุก 1 นาที ตัวสร้างแบบ `docker` ดูหัวข้อ "ระบบรันด่านจริง" ด้านล่าง
 - หลังดึงโค้ดชุดนี้ต้องรัน `npm run db:migrate` (migration `20261201000000_features` เพิ่มคำใบ้ ช่องโหว่ต่อด่าน และ audit log)
 - ยังไม่มีระบบลืมรหัสผ่านและยืนยันอีเมล เพราะยังไม่มีบริการส่งอีเมล
 - Flag เก็บเป็นข้อความธรรมดาใน DB เพราะ admin ต้องดู/แก้ได้
-- Docker ชุดนี้ (`docker-compose.yml`, `server/Dockerfile`, `client/Dockerfile`) ตรวจแค่ว่า `docker compose config` ผ่าน ยังไม่เคย build หรือรันจริง
-- `INSTANCE_DRIVER=docker` ต้องให้ server เรียก docker ได้ ซึ่งภายในคอนเทนเนอร์ต้องมี docker CLI และเมานต์ docker.sock (สิทธิ์เทียบเท่า root บนเครื่อง) ยังไม่ได้ตั้งค่าให้ จึงใช้แบบนั้นได้เฉพาะตอนรัน server นอก Docker
+- Docker ชุดนี้ build และรันจริงแล้ว (Docker Desktop บน Windows) ยังไม่เคยทดสอบบน Linux server จริง
 
 ## ความเป็นส่วนตัวและความปลอดภัยของข้อมูล (PDPA)
 
@@ -110,3 +109,29 @@ migration ชุดเก่าสร้างไม่ครบ (ขาดต�
 
 - `cd server && npm test` — unit/http test (mock DB)
 - `cd server && npm run test:security` — ยิงเข้า server จริง 137 ข้อ (JWT ปลอม, refresh reuse, IDOR, mass assignment, SQLi/XSS, อัปโหลดไฟล์อันตราย/decompression bomb, rate limit, แบนบัญชี ฯลฯ) ใช้กับ DB ทดสอบเท่านั้น และควรรีสตาร์ท server ก่อนรันทุกครั้ง (ใช้เวลา ~1.5 นาที)
+
+## การดูแลระบบ (operations)
+
+- สำรองฐานข้อมูล: `./scripts/backup.sh` (เก็บ 14 วันใน `backups/` ตั้ง `KEEP_DAYS` เปลี่ยนได้ ตั้ง cron ให้รันทุกคืน) กู้ด้วย `./scripts/restore.sh backups/<ไฟล์>.sql.gz` **ต้องลองกู้ในเครื่องทดสอบสักครั้งก่อนเชื่อถือ** สคริปต์ยังไม่เคยรันกับ Docker จริง
+- `GET /api/ready` เช็กว่าต่อ DB ได้ (ใช้เป็น healthcheck ของ server) ส่วน `/api/health` ตอบแค่ว่าโปรเซสยังอยู่
+- CI (`.github/workflows/ci.yml`) รัน test, build และ docker build ทุก PR
+- nginx จำกัด body 3 MB และใส่ security headers (CSP ฯลฯ) จาก `client/security-headers.conf` ถ้าเพิ่มสคริปต์หรือฟอนต์จากภายนอกต้องแก้ CSP ที่นั่น (ยังไม่เคยลองในเบราว์เซอร์จริงผ่าน nginx)
+- ลบผู้ใช้/แบน/ลบหรือปิดด่าน จะปิดคอนเทนเนอร์ที่ผู้ใช้หรือด่านนั้นรันอยู่ด้วย
+- rate limit ส่ง flag นับต่อผู้ใช้ ส่วน refresh นับต่ออุปกรณ์ (แฮช cookie)
+
+## ระบบรันด่านจริง (`INSTANCE_DRIVER=docker`)
+
+```bash
+./scripts/build-labs.sh                        # สร้าง image ของด่านทั้ง 4 (bank conduit ecommerce todo) ครั้งแรกใช้เวลาหลายนาที
+# ใน .env ตั้ง INSTANCE_DRIVER=docker
+docker compose --profile labs up -d --build    # เพิ่ม socket-proxy และ traefik
+docker compose exec server npx prisma db seed  # เพิ่มด่านจริง (ด่านตัวอย่างที่ไม่มี image จะถูกปิดไว้)
+```
+
+ผู้เล่นกดเริ่มด่านแล้วจะได้ลิงก์เช่น `http://lab-xxxxxx.localhost:8081` (เบราว์เซอร์ resolve `*.localhost` เอง; `LAB_PROXY_PORT`, `LAB_URL_PORT`, `BASE_LAB_DOMAIN`, `LAB_URL_SCHEME` ปรับได้)
+
+- แต่ละอินสแตนซ์ได้เครือข่าย `--internal` ของตัวเอง (ออกอินเทอร์เน็ตไม่ได้ คุยกับด่านอื่นไม่ได้) พร้อม Postgres เฉพาะตัว (เก็บใน tmpfs หายเมื่อปิดด่าน) และแอปที่ read-only, `cap-drop ALL`, จำกัด 512 MB / 1 CPU / 200 pids
+- flag สุ่มใหม่ทุกครั้งที่เริ่มด่าน (เก็บใน `LabInstance.flag`) ตรวจคำตอบกับ flag ของผู้ใช้คนนั้นเท่านั้น flag ที่ admin เห็นใน `Lab.flag` ไม่ถูกใช้ตรวจเมื่อรันแบบ docker
+- จำกัดด่านที่รันพร้อมกันด้วย `MAX_INSTANCES` (ค่าเริ่มต้น 20) ตอนเริ่มระบบและทุก 10 นาที server จะลบคอนเทนเนอร์/เครือข่ายที่ค้างโดยไม่มีอินสแตนซ์ใน DB
+- server คุม Docker ผ่าน `docker-socket-proxy` (เปิดเฉพาะ container/network/image) **ไม่ใช่ความปลอดภัยเต็มรูปแบบ**: proxy กรองตาม endpoint ไม่ได้กรองเนื้อหา ถ้า server ถูกยึดก็ยังสร้างคอนเทนเนอร์พิเศษสิทธิ์ได้ ตอนขึ้นจริงให้รันด่านบนเครื่องแยกที่ไม่มีข้อมูลอื่น
+- ยังไม่ได้ทดสอบ: การเล่นจนแก้ด่านได้จริงทั้ง 4 ด่านด้วยช่องโหว่ (ทดสอบแค่เริ่ม/เปิดหน้า/ตรวจ flag/หยุด/เก็บกวาด), การรันหลายคนพร้อมกันใกล้ `MAX_INSTANCES`, HTTPS, และการทำงานบน Linux

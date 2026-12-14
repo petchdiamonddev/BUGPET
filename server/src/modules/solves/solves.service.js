@@ -25,12 +25,23 @@ class SolvesService {
       });
     }
 
+    // โหมด docker: รับเฉพาะ flag ที่สุ่มให้อินสแตนซ์ของผู้ใช้คนนี้เอง (flag ตายตัวใน DB ไม่ถูกใช้ตรวจ)
+    // จึงลอกคำตอบจากคนอื่นไม่ได้ โหมด dev ไม่มีคอนเทนเนอร์จริงจึงใช้ Lab.flag เหมือนเดิม
+    let accepted = [lab.flag];
+    if (process.env.INSTANCE_DRIVER === 'docker' && lab.dockerImage) {
+      const rows = await prisma.labInstance.findMany({
+        where: { userId: user.id, labId, flag: { not: null } },
+        select: { flag: true },
+      });
+      accepted = rows.map((r) => r.flag);
+    }
+
     // ป้องกัน Timing Attack ด้วย crypto.timingSafeEqual
     const submittedBuf = Buffer.from(String(submittedFlag ?? '').trim());
-    const expectedBuf = Buffer.from(lab.flag.trim());
-    const isCorrect =
-      submittedBuf.length === expectedBuf.length &&
-      crypto.timingSafeEqual(submittedBuf, expectedBuf);
+    const isCorrect = accepted.some((f) => {
+      const expectedBuf = Buffer.from(f.trim());
+      return submittedBuf.length === expectedBuf.length && crypto.timingSafeEqual(submittedBuf, expectedBuf);
+    });
 
     if (!isCorrect) {
       return {
